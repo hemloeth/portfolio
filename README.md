@@ -96,6 +96,6 @@ The suite checks all nine case studies, assets, sample controls, links, history,
 | `public/art/` | Local WebP posters and thumbnails |
 | `tests/exhibition.spec.ts` | Playwright browser coverage |
 
-The live walkthrough places physical meshes at fixed world coordinates. The camera follows a spline through the passage between rooms. Translation, yaw and lens angle change with scroll position. Reflections use a lower-resolution mirrored camera. Frames stop when the view settles.
+The live walkthrough places physical meshes at fixed world coordinates. The camera follows a spline through the passage between rooms. Translation, yaw and lens angle change with scroll position. Reflections use a lower-resolution mirrored camera. Frames stop when the view settles inside the gallery. At the entrance, `lib/gallery/guide.ts` animates a custom robot guide with a blinking visor, articulated arms and a floating pose. Select the guide to enter. The idle animation pauses in reduced motion and when a panel is open.
 
 The posters are original AI-generated concept artwork. The objects and architecture are modelled procedurally in the project. If changing an exhibit, update the model and project data together. Keep the department ID stable so existing links continue to work.

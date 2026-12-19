@@ -1,6 +1,6 @@
 import * as T from "three";
 import { batch, box, disc, glow, group, lit, mesh, ring, steel } from "./geometry";
-import { lettering } from "./lettering";
+import { pilot } from "./guide";
 import { projects } from "@/data/projects";
 
 // Nine independent, pickable instruments around the entrance aperture.
@@ -77,26 +77,47 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(42, 1, 0.03, 80);
   scene.environment = environment;
-  scene.environmentIntensity = 1.55;
+  scene.environmentIntensity = 0.62;
   const dark = new T.Color(0x08090e);
   // Open the aperture onto the first room as the camera passes through the hub.
   const iris = mesh(scene, new T.RingGeometry(1, 1800, 96), lit(dark.getHex()), 0, 0, -2.72);
   const wheel = group(scene),
     housing = group(wheel);
-  const chrome = steel(0xc9d1df, 0.94, 0.19),
+  const chrome = steel(0x68758d, 0.92, 0.31),
     carbon = steel(0x262834, 0.79, 0.28),
     fire = lit(0xff6024);
-  const key = new T.DirectionalLight(0xfffaff, 2.3);
-  key.position.set(2, 4, 6);
+  const key = new T.DirectionalLight(0xffedd7, 1.82);
+  key.position.set(-3, 5, 4);
   scene.add(key);
-  const rim = new T.PointLight(0xff490d, 65, 9);
-  rim.position.set(-2, -1, 1);
+  const rim = new T.PointLight(0xff490d, 24, 8);
+  rim.position.set(-2, -1, 0);
   scene.add(rim);
-  glow(housing, halo, 0xff4005, 0.55, 0, 0, -1, 10, 10);
+  const fill = new T.PointLight(0x57ccff, 38, 8);
+  fill.position.set(2.5, 2, 0.4);
+  scene.add(fill);
+  const sky = group(scene, 0, 0, -3);
+  glow(sky, halo, 0x0d6eb6, 0.82, 4, 2, 0, 26, 22);
+  glow(sky, halo, 0xff5614, 0.68, -2, -2, 0.1, 17, 15);
+  glow(housing, halo, 0xff7015, 0.48, 0, 0, -1, 9, 9);
+  const sparks = group(sky);
+  const materials = [lit(0x3e6580), lit(0xff9853), lit(0x8596a5)];
+  for (let i = 0; i < 220; i++) {
+    const r = 3.3 + (8 * ((i * 71) % 223)) / 223;
+    const a = i * 2.4;
+    mesh(
+      sparks,
+      new T.OctahedronGeometry(0.006 + (0.014 * (i % 7)) / 7),
+      materials[i % 3],
+      r * Math.cos(a),
+      r * Math.sin(a),
+      i % 5,
+    );
+  }
+  batch(sparks);
   for (let i = 0; i < 8; i++) {
     const z = -0.16 - i * 0.33;
     ring(housing, carbon, 0, 0, z, 1.63, 0.133, "z");
-    ring(housing, i % 2 ? fire : chrome, 0, 0, z + 0.065, 1.509, 0.024, "z");
+    ring(housing, i === 0 || i === 5 ? fire : chrome, 0, 0, z + 0.065, 1.509, 0.024, "z");
   }
   for (const r of [1.76, 2.18, 2.53, 2.6, 3.16])
     ring(housing, chrome, 0, 0, -0.12, r, r === 2.18 ? 0.16 : 0.018, "z");
@@ -115,9 +136,7 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
     ).rotation.z = a;
   }
   batch(housing);
-  const hub = group(wheel);
-  lettering(hub, "RA", chrome, 2.28, 1.38, 0, 0.35);
-  ring(hub, fire, 0, 0, -0.23, 1.31, 0.018, "z");
+  const guide = pilot(scene, halo);
   const nodes = projects.map((p, i) => {
     const a = Math.PI / 2 - (i * 2 * Math.PI) / 9;
     const node = group(wheel, Math.cos(a) * 2.64, Math.sin(a) * 2.64, 0.32);
@@ -129,7 +148,7 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
     batch(node);
     return node;
   });
-  function render(renderer: T.WebGLRenderer, t: number, aspect: number, offset: number) {
+  function render(renderer: T.WebGLRenderer, t: number, aspect: number, offset: number, time: number) {
     const phone = aspect <= 1;
     camera.aspect = aspect;
     camera.fov = T.MathUtils.radToDeg(
@@ -141,8 +160,10 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
     camera.setViewOffset(aspect, 1, x * aspect * center, y * center, aspect, 1);
     camera.position.z = 10 - 13.8 * t;
     wheel.rotation.set(0.16 * center, (-0.34 + offset * 0.013) * center, -0.12 + t * 0.86);
-    hub.rotation.z = -wheel.rotation.z;
-    hub.position.x = -6 * T.MathUtils.smoothstep(t, 0.03, 0.45);
+    sky.visible = t < 0.42;
+    sparks.rotation.z = time * 0.012;
+    housing.rotation.z = time * 0.057;
+    guide.pose(time, t, offset);
     nodes.forEach((node, i) => {
       node.rotation.z = -wheel.rotation.z;
       node.position.z = 0.32 + 0.22 * Math.sin(t * 8 + i * 1.8);
@@ -160,7 +181,7 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
     ray.setFromCamera(new T.Vector2(2 * x - 1, 1 - 2 * y), camera);
     const obj = ray.intersectObjects(nodes, true)[0]?.object;
     if (obj) return nodes.findIndex((n) => n === obj.parent);
-    return ray.intersectObject(hub, true).length ? 0 : null;
+    return guide.root.visible && ray.intersectObject(guide.root, true).length ? 0 : null;
   }
   return { scene, render, hit };
 }

@@ -64,6 +64,9 @@ export async function tour(canvas: HTMLCanvasElement) {
     previous = 0,
     stop = false;
   let cell = -1;
+  let animated = false,
+    elapsed = 0;
+  const idle = () => animated && progress === -1 && goal === -1;
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -139,20 +142,26 @@ export async function tour(canvas: HTMLCanvasElement) {
       if (id > 1) obj.rotation.y = rooms[id].side * T.MathUtils.clamp(progress - id, -0.58, 0.4) * 1.63;
     });
     if (progress >= -0.58) renderer.render(scene, camera);
-    if (progress < 0) entrance.render(renderer, progress + 1, camera.aspect, offset);
+    if (progress < 0)
+      entrance.render(renderer, progress + 1, camera.aspect, offset, animated ? elapsed : 1.25);
     canvas.dataset.progress = progress.toFixed(4);
   }
   function draw(now: number) {
     frame = 0;
     const dt = T.MathUtils.clamp(now - previous, 0, 240);
+    if (idle() && aim === offset && dt < 31) {
+      frame = requestAnimationFrame(draw);
+      return;
+    }
     previous = now;
+    if (animated && progress < 0) elapsed += Math.min(dt, 66) / 1000;
     const t = 1 - Math.exp(-dt / 95);
     progress += t * (goal - progress);
     offset += t * (aim - offset);
     if (Math.abs(goal - progress) < 0.00019) progress = goal;
     if (Math.abs(aim - offset) < 0.007) offset = aim;
     render();
-    if (progress !== goal || aim !== offset) frame = requestAnimationFrame(draw);
+    if (progress !== goal || aim !== offset || idle()) frame = requestAnimationFrame(draw);
   }
   function play() {
     if (frame || stop) return;
@@ -199,6 +208,10 @@ export async function tour(canvas: HTMLCanvasElement) {
   render();
   return {
     hit,
+    animate(enabled: boolean) {
+      animated = enabled;
+      if (progress < 0) play();
+    },
     set(value: number, instant = false) {
       goal = T.MathUtils.clamp(value, -1, total);
       if (progress === goal && offset === 0 && aim === 0) return;
@@ -206,6 +219,7 @@ export async function tour(canvas: HTMLCanvasElement) {
         progress = goal;
         offset = aim = 0;
         render();
+        if (idle()) play();
       } else play();
     },
     turn(degrees: number) {

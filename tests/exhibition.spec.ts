@@ -6,6 +6,31 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator(".walk")).not.toHaveAttribute("data-mode", "pending", { timeout: 20000 });
 });
 
+test("the 3D guide waves, pauses and opens the first room", async ({ page, isMobile }) => {
+  const canvas = page.locator("canvas.rendered");
+  await expect(canvas).toBeVisible({ timeout: 35000 });
+  const clip = isMobile
+    ? { x: 145, y: 200, width: 100, height: 120 }
+    : { x: 910, y: 310, width: 220, height: 230 };
+  const photo = () => page.screenshot({ clip });
+  const first = await photo();
+  await expect.poll(async () => !(await photo()).equals(first)).toBe(true);
+  await page.getByRole("button", { name: "Reduced motion" }).click();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  const still = await photo();
+  await page.waitForTimeout(340);
+  expect((await photo()).equals(still)).toBe(true);
+  if (isMobile) await page.touchscreen.tap(195, 267);
+  else await page.mouse.click(1020, 406);
+  await expect(canvas).toHaveAttribute("data-progress", "0.0000");
+  await expect(page.locator("h1")).toHaveText("Raakh");
+});
+
 test("all nine departments, cases, samples and artwork", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

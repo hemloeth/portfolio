@@ -133,6 +133,9 @@ export function useExhibition() {
       view.current = null;
     };
   }, [full]);
+  useEffect(() => {
+    view.current?.animate(ready && !reduced && !panel);
+  }, [ready, reduced, panel]);
 
   useEffect(() => {
     const track = scroll.current!;
