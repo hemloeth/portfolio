@@ -1,285 +1,246 @@
 import * as T from "three";
-import { batch, group, lit, ring, steel, type Point } from "./geometry";
-import { loft, oval, sweep } from "./sculpt";
+import { batch, group, mesh, steel, type Point } from "./geometry";
+import { oval, sweep } from "./sculpt";
 
-export function portrait(head: T.Group, skin: T.Material, compact: boolean) {
+const { sin, cos, PI, exp } = Math;
+const gauss = (x: number, y: number) => exp(-x * x - y * y);
+
+// Taper smoothly from temple through the cheek arch to the mandible.
+function skullWidth(y: number) {
+  const temple = T.MathUtils.smoothstep(-y, -0.25, 0.15);
+  const jaw = T.MathUtils.smoothstep(-y, 0.13, 0.52);
+  return 0.625 * (1 - 0.168 * Math.max(0, -y / 0.74) ** 1.7) * (1 - 0.084 * temple - 0.059 * jaw);
+}
+
+// Continuous cheek, jaw and nose surface. The same function places the lips on the skin.
+function profile(x: number, y: number) {
+  const a = Math.abs(x);
+  const width = skullWidth(y);
+  const z = 0.565 * Math.sqrt(Math.max(0, 1 - (x / width) ** 2 - (y / 0.74) ** 2));
+  const jaw = 0.192 * Math.pow(Math.max(0, -y / 0.74), 2);
+  return (
+    z +
+    jaw +
+    0.022 * gauss((a - 0.353) / 0.145, (y + 0.153) / 0.085) +
+    0.012 * gauss((a - 0.272) / 0.206, (y + 0.231) / 0.164) -
+    0.009 * gauss((a - 0.239) / 0.046, (y + 0.314) / 0.044) -
+    0.043 * gauss((a - 0.248) / 0.182, (y + 0.047) / 0.121) +
+    0.032 * gauss((a - 0.216) / 0.188, (y - 0.139) / 0.09) +
+    0.044 * gauss(x / 0.224, (y + 0.4) / 0.13) +
+    0.046 * gauss(x / 0.072, (y + 0.047) / 0.208) +
+    0.105 * gauss(x / 0.093, (y + 0.212) / 0.073) +
+    0.025 * gauss((a - 0.074) / 0.044, (y + 0.23) / 0.045)
+  );
+}
+export function portrait(head: T.Group, skin: T.MeshStandardMaterial, compact: boolean) {
   const face = group(head),
-    eyes = group(head, 0, 0.008, 0);
-  const brown = steel(0x592b20, 0, 0.65),
-    rose = steel(0x994631, 0, 0.68),
-    mouth = steel(0x44201c, 0, 0.72);
-  const black = steel(0x130f16, 0, 0.56),
-    iris = steel(0x49291e, 0, 0.22),
-    sclera = steel(0xffead4, 0, 0.46),
-    glint = lit(0xfffaff);
-  const skull = loft(
-    face,
-    skin,
-    [
-      [-0.69, 0.101, 0.146, 0.209],
-      [-0.662, 0.203, 0.267, 0.133],
-      [-0.59, 0.311, 0.368, 0.09],
-      [-0.487, 0.401, 0.433, 0.043],
-      [-0.282, 0.469, 0.488, 0.019],
-      [-0.161, 0.517, 0.514, 0.002],
-      [-0.081, 0.524, 0.52, 0],
-      [0.025, 0.519, 0.496, 0],
-      [0.121, 0.511, 0.526, 0],
-      [0.259, 0.517, 0.523, -0.019],
-      [0.39, 0.503, 0.481, -0.041],
-      [0.523, 0.449, 0.417, -0.05],
-      [0.646, 0.324, 0.329, -0.058],
-      [0.723, 0.122, 0.154, -0.044],
-    ],
-    0.89,
-    56,
-  );
-  // Cheeks, eye sockets, upper lip and the bridge of the nose.
-  const p = skull.geometry.attributes.position;
+    eyes = group(head, 0, -0.048, 0);
+  const dark = steel(0x241418, 0, 0.62),
+    nose = steel(0xd38769, 0, 0.76),
+    white = steel(0xfff6ee, 0, 0.41);
+  const cheek = new T.Color(0xf58268),
+    shade = new T.Color(0xb05642);
+  const surface = new T.SphereGeometry(1, compact ? 80 : 144, compact ? 60 : 112);
+  const p = surface.attributes.position,
+    colors = [];
   for (let i = 0; i < p.count; i++) {
-    const x = Math.abs(p.getX(i)),
-      y = p.getY(i),
-      z = p.getZ(i);
-    if (z < 0.15) continue;
-    const swell = (u: number, v: number, w: number, h: number) =>
-      Math.exp(-(((x - u) / w) ** 2 + ((y - v) / h) ** 2));
-    p.setZ(
-      i,
-      z +
-        0.05 * swell(0.22, -0.16, 0.147, 0.11) -
-        0.043 * swell(0.21, 0.024, 0.146, 0.077) +
-        0.039 * swell(0, -0.379, 0.18, 0.112) +
-        0.052 * swell(0, 0.012, 0.078, 0.21),
-    );
+    const y = p.getY(i) * 0.74,
+      x = p.getX(i) * skullWidth(y);
+    const f = T.MathUtils.smoothstep(p.getZ(i), 0, 0.42),
+      base = p.getZ(i) * 0.565 + 0.192 * Math.max(0, -y / 0.74) ** 2;
+    const z = T.MathUtils.lerp(base, profile(x, y), f);
+    // Lengthen the jaw below the lower lip, keeping the smile anchored.
+    const chin = T.MathUtils.smoothstep(-y, 0.435, 0.78);
+    p.setXYZ(i, x, y + 0.006 * chin, z);
+    const flush =
+      gauss((Math.abs(x) - 0.386) / 0.167, (y + 0.211) / 0.113) +
+      0.65 * gauss(x / 0.113, (y + 0.212) / 0.078);
+    const socket = gauss((Math.abs(x) - 0.247) / 0.174, (y - 0.021) / 0.099);
+    const c = skin.color
+      .clone()
+      .lerp(cheek, 0.34 * flush * f)
+      .lerp(shade, 0.29 * socket * f + 0.085 * gauss(x / 0.103, (y + 0.255) / 0.028) * f);
+    colors.push(c.r, c.g, c.b);
   }
-  skull.geometry.computeVertexNormals();
-  loft(
-    face,
-    skin,
-    [
-      [-0.252, 0.021, 0.032, 0.514],
-      [-0.226, 0.083, 0.064, 0.546],
-      [-0.18, 0.089, 0.093, 0.563],
-      [-0.14, 0.072, 0.085, 0.552],
-      [0.089, 0.044, 0.05, 0.498],
-      [0.156, 0.051, 0.034, 0.474],
-    ],
-    0.94,
-  );
+  surface.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  surface.computeVertexNormals();
+  mesh(face, surface, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.68 }));
+
   for (const s of [-1, 1]) {
-    oval(face, skin, s * 0.082, -0.207, 0.536, 0.052, 0.041, 0.054);
-    oval(face, brown, s * 0.073, -0.232, 0.572, 0.023, 0.011, 0.018);
-    oval(face, skin, s * 0.532, -0.101, -0.013, 0.096, 0.171, 0.079, -s * 0.17);
-    oval(face, rose, s * 0.555, -0.091, 0.041, 0.047, 0.101, 0.032);
-    sweep(
-      face,
-      skin,
-      [
-        [s * 0.545, -0.152, 0.076],
-        [s * 0.54, -0.057, 0.082],
-        [s * 0.583, -0.033, 0.061],
-      ],
-      [0.008, 0.019, 0.007],
+    oval(face, skin, s * 0.55, -0.122, 0, 0.112, 0.166, 0.086, -s * 0.18);
+    oval(face, nose, s * 0.587, -0.12, 0.049, 0.054, 0.099, 0.04, -s * 0.125);
+    oval(face, skin, s * 0.563, -0.136, 0.074, 0.035, 0.067, 0.03);
+    oval(face, nose, s * 0.065, -0.237, profile(0.065, -0.237), 0.016, 0.005, 0.007, s * 0.22);
+    // Build the eye as a curved almond following the face, with a single flush iris.
+    const cols = compact ? 52 : 98,
+      rows = compact ? 30 : 58;
+    const xyz: number[] = [],
+      rgb: number[] = [],
+      indices: number[] = [];
+    const upper: Point[] = [];
+    const almond = (u: number, v: number): Point => {
+      const x = s * (0.251 + u * 0.131),
+        a = Math.max(0, 1 - u * u) ** 0.55;
+      const y = -0.011 * u + a * (0.101 * v - 0.068 * (1 - v)) - 0.022 * u * u;
+      return [x, y, profile(x, y - 0.048) + 0.009 + 0.062 * a * Math.sin(v * PI)];
+    };
+    const cocoa = new T.Color(0x422322),
+      honey = new T.Color(0x97532c),
+      deep = new T.Color(0x140f19),
+      snow = new T.Color(0xfffaf6);
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const u = (i / cols) * 2 - 1,
+          v = j / rows,
+          q = almond(u, v),
+          dx = q[0] - s * 0.239 - 0.014,
+          dy = q[1] - 0.018;
+        const d = Math.hypot(dx, dy);
+        const c = cocoa.clone().lerp(honey, Math.max(0, -dy * 14));
+        c.lerp(deep, 1 - T.MathUtils.smoothstep(d, 0.059, 0.066));
+        c.lerp(deep, T.MathUtils.smoothstep(d, 0.076, 0.082));
+        c.lerp(snow, T.MathUtils.smoothstep(d, 0.086, 0.091));
+        c.multiplyScalar(1 - 0.38 * v ** 6);
+        c.lerp(snow, 1 - T.MathUtils.smoothstep(Math.hypot(dx + 0.027, dy - 0.038), 0.018, 0.025));
+        c.lerp(snow, 0.93 * (1 - T.MathUtils.smoothstep(Math.hypot(dx - 0.037, dy + 0.021), 0.004, 0.01)));
+        xyz.push(...q);
+        rgb.push(c.r, c.g, c.b);
+        const k = j * (cols + 1) + i;
+        if (i && j) {
+          const a = k - cols - 2,
+            b = k - cols - 1;
+          indices.push(...(s === 1 ? [a, b, k, a, k, k - 1] : [a, k, b, a, k - 1, k]));
+        }
+      }
+    const eyeGeo = new T.BufferGeometry();
+    eyeGeo.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+    eyeGeo.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+    eyeGeo.setIndex(indices);
+    eyeGeo.computeVertexNormals();
+    mesh(
+      eyes,
+      eyeGeo,
+      new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.43, side: T.DoubleSide }),
     );
-    const eye = group(eyes, s * 0.208, 0, 0.443, s * 0.33);
-    oval(eye, sclera, 0, 0, 0, 0.135, 0.071, 0.05);
-    oval(eye, iris, -s * 0.008, 0, 0.041, 0.063, 0.068, 0.021);
-    oval(eye, black, -s * 0.008, 0, 0.056, 0.036, 0.044, 0.011);
-    oval(eye, glint, -0.023, 0.025, 0.066, 0.013, 0.013, 0.007);
-    sweep(
-      eye,
-      black,
-      [
-        [-s * 0.136, -0.016, 0.011],
-        [-s * 0.06, 0.06, 0.032],
-        [s * 0.041, 0.076, 0.026],
-        [s * 0.141, 0.017, 0.002],
-      ],
-      [0.003, 0.011, 0.014, 0.003],
-    );
-    sweep(
-      eye,
-      brown,
-      [
-        [-s * 0.123, -0.015, 0.009],
-        [0, -0.071, 0.023],
-        [s * 0.136, 0.009, 0],
-      ],
-      [0.002, 0.006, 0.002],
-    );
-    const brow = group(face, s * 0.216, 0.133, 0.494, 0.354 * s);
-    sweep(
-      brow,
-      black,
-      [
-        [-s * 0.139, -0.008, 0.019],
-        [-s * 0.059, 0.021, 0.025],
-        [s * 0.079, 0.038, 0.013],
-        [s * 0.174, -0.008, -0.047],
-      ],
-      [0.017, 0.034, 0.029, 0.004],
-    );
+    for (let j = 0; j < 17; j++) upper.push(almond(j / 8 - 1, 1));
+    sweep(eyes, dark, upper, [0.001, 0.01, 0.012, 0.014, 0.003], 25);
+
+    const brow: Point[] = [0.098, 0.177, 0.276, 0.357, 0.442].map((x, i) => {
+      const y = [0.181, 0.177, 0.166, 0.147, 0.093][i] + (s > 0 ? 0.009 : 0);
+      return [s * x, y, profile(x, y) + 0.017];
+    });
+    sweep(face, dark, brow, [0.025, 0.036, 0.033, 0.024, 0.002], 25, 10);
   }
-  ring(face, steel(0xe1b258, 0.7, 0.27), 0.571, -0.247, 0.03, 0.046, 0.009, "z");
-  sweep(
-    face,
-    rose,
-    [
-      [-0.201, -0.355, 0.451],
-      [-0.091, -0.389, 0.506],
-      [0, -0.401, 0.514],
-      [0.107, -0.387, 0.501],
-      [0.207, -0.337, 0.446],
-    ],
-    [0.003, 0.023, 0.03, 0.022, 0.003],
-  );
-  sweep(
-    face,
-    mouth,
-    [
-      [-0.203, -0.352, 0.456],
-      [-0.105, -0.368, 0.504],
-      [0, -0.369, 0.524],
-      [0.117, -0.362, 0.502],
-      [0.206, -0.334, 0.452],
-    ],
-    [0.004, 0.014, 0.02, 0.014, 0.003],
-  );
-  sweep(
-    face,
-    sclera,
-    [
-      [-0.119, -0.36, 0.51],
-      [0, -0.363, 0.537],
-      [0.112, -0.354, 0.51],
-    ],
-    [0.002, 0.01, 0.002],
-  );
-  // A shaped beard follows the jaw, with a low cheek line.
-  loft(
-    face,
-    black,
-    [
-      [-0.72, 0.107, 0.15, 0.217],
-      [-0.688, 0.234, 0.258, 0.16],
-      [-0.604, 0.331, 0.375, 0.095],
-      [-0.49, 0.414, 0.446, 0.045],
-      [-0.436, 0.433, 0.45, 0.024],
-      [-0.392, 0.443, 0.414, 0.022],
-    ],
-    0.88,
-    40,
-  );
-  for (const s of [-1, 1]) {
-    sweep(
-      face,
-      black,
-      [
-        [s * 0.507, 0.048, 0.079],
-        [s * 0.477, -0.251, 0.156],
-        [s * 0.381, -0.432, 0.309],
-        [s * 0.22, -0.495, 0.414],
-        [0, -0.478, 0.463],
-      ],
-      [0.029, 0.036, 0.04, 0.028, 0.019],
-    );
-    sweep(
-      face,
-      black,
-      [
-        [s * 0.007, -0.297, 0.536],
-        [s * 0.092, -0.289, 0.526],
-        [s * 0.179, -0.291, 0.48],
-        [s * 0.225, -0.324, 0.432],
-      ],
-      [0.017, 0.032, 0.024, 0.002],
-    );
-  }
-  hairStyle(face, compact);
+  const arc = (offset: number, depth: number): Point[] =>
+    Array.from({ length: 21 }, (_, i) => {
+      const u = i / 10 - 1,
+        x = u * 0.232,
+        y = -0.373 + 0.059 * u * u + 0.009 * u + offset * (1 - u * u);
+      return [x, y, profile(x, y) + depth];
+    });
+  sweep(face, steel(0xeb9074, 0, 0.61), arc(-0.016, 0.006), [0.001, 0.019, 0.026, 0.017, 0.002], 30);
+  sweep(face, steel(0x793531, 0, 0.71), arc(0, 0.016), [0.004, 0.023, 0.037, 0.028, 0.003], 30);
+  sweep(face, white, arc(0.006, 0.035), [0.0001, 0.013, 0.024, 0.017, 0.0001], 30);
+  oval(face, nose, 0.232, -0.305, profile(0.232, -0.305), 0.012, 0.012, 0.006);
+  quiff(face);
   batch(face);
+  batch(eyes);
   return eyes;
 }
 
-function hairStyle(face: T.Group, compact: boolean) {
-  const colors = [0x100d14, 0x1b1318, 0x22181b, 0x332322, 0x4c332b].map((c) => steel(c, 0, 0.51));
-  const base = colors[0];
-  oval(face, base, 0, 0.319, -0.196, 0.543, 0.5, 0.456);
-  oval(face, base, 0, 0.568, 0.092, 0.549, 0.298, 0.441);
-  for (const s of [-1, 1]) {
-    oval(face, base, s * 0.462, 0.29, -0.031, 0.1, 0.289, 0.336, s * -0.095);
-    for (let i = 0; i < 22; i++) {
-      const f = i / 22;
-      sweep(
-        face,
-        colors[i % 3],
+function quiff(face: T.Group) {
+  const tones = [0x291610, 0x321c1b, 0x4a281d, 0x603325].map((c) => steel(c, 0.04, 0.54));
+  // Close fade, cut above the ears and following the skull.
+  const crop = new T.PlaneGeometry(1, 1, 128, 18);
+  const vertices = crop.attributes.position;
+  for (let i = 0; i < vertices.count; i++) {
+    const angle = vertices.getX(i) * 2 * PI,
+      t = vertices.getY(i) + 0.5;
+    const side = Math.abs(angle);
+    const edge =
+      0.387 +
+      0.023 * sin(3 * side) -
+      0.329 * T.MathUtils.smoothstep(side, 0.95, 1.16) -
+      0.255 * T.MathUtils.smoothstep(side, 1.67, 2.35);
+    const y = T.MathUtils.lerp(edge, 0.68, t),
+      r = Math.sqrt(1 - (y / 0.74) ** 2);
+    const thickness = 0.005 + 0.026 * T.MathUtils.smoothstep(t, 0, 0.38);
+    vertices.setXYZ(
+      i,
+      (skullWidth(y) * r + thickness) * sin(angle),
+      y,
+      (0.565 * r + thickness) * cos(angle),
+    );
+  }
+  crop.computeVertexNormals();
+  mesh(face, crop, tones[0]);
+  // Sculpt swept locks with fluted cross-sections, lighter ridges and dark roots.
+  oval(face, tones[0], 0, 0.448, -0.07, 0.632, 0.446, 0.506);
+  const hair = steel(0xffffff, 0, 0.54);
+  hair.vertexColors = true;
+  function lock(path: Point[], width: number, seed: number) {
+    const curve = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)));
+    const n = 24,
+      m = 36,
+      geo = new T.TubeGeometry(curve, n, 1, m, false);
+    const pos = geo.attributes.position,
+      colors = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n,
+        c = curve.getPointAt(t);
+      const r = width * (0.022 + Math.pow(sin(PI * t), 0.61) * (1.24 - 0.55 * t));
+      for (let j = 0; j <= m; j++) {
+        const a = (j * 2 * PI) / m + 0.38 * t + seed;
+        const ridge = 0.56 * cos(7 * a) + 0.28 * sin(11 * a) + 0.16 * cos(15 * a);
+        const k = i * (m + 1) + j;
+        const v = new T.Vector3()
+          .fromBufferAttribute(pos, k)
+          .sub(c)
+          .multiplyScalar(r * (1 + 0.114 * ridge))
+          .add(c);
+        pos.setXYZ(k, v.x, v.y, v.z);
+        const color = new T.Color(0x271510).lerp(
+          new T.Color(0x613115),
+          (0.46 + 0.33 * ridge + 0.12 * cos(a * 3)) * (0.28 + 0.72 * sin(t * PI)),
+        );
+        colors.push(color.r, color.g, color.b);
+      }
+    }
+    geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    mesh(face, geo, hair);
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const y = i * 0.079;
+      lock(
         [
-          [s * (0.52 - 0.048 * f), 0.014 + 0.156 * f, 0.174 - 0.44 * f],
-          [s * 0.55, 0.31, 0.174 - 0.43 * f],
-          [s * 0.465, 0.56, 0.226 - 0.46 * f],
+          [side * 0.556, 0.025 + y, 0.11],
+          [side * 0.61, 0.211 + y, 0.074],
+          [side * 0.598, 0.311 + y, -0.116],
+          [side * 0.43, 0.352 + y, -0.409],
         ],
-        [0.001, 0.021, 0.007],
-        8,
-        5,
+        0.055 + i * 0.013,
+        i,
       );
     }
   }
-  let seed = 71;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  // Use the same swept part for the underlying volume and the fine flyaways.
-  for (let i = 0; i < (compact ? 95 : 338); i++) {
-    const f = random(),
-      v = random(),
-      side = i % 5 === 0 ? 1 : -1;
-    const top = i < 37;
-    const a = 0.031 * random();
-    const path: Point[] = [
-      [0.32 + 0.058 * v, 0.365 + f * 0.194, 0.396 - f * 0.412],
-      [0.212 + side * 0.203, 0.593 + 0.147 * f + 0.091 * v, 0.502 - f * 0.55],
-      [side * (0.21 + v * 0.14), 0.658 + 0.172 * f + 0.086 * v, 0.502 - f * 0.53],
-      [side * (0.475 + 0.094 * v), 0.492 + 0.164 * f + 0.098 * v, 0.376 - f * 0.526],
-      [side * (0.552 + 0.038 * v), 0.298 + 0.22 * f + a, 0.18 - f * 0.45],
-    ];
-    if (side === 1) path.splice(2, 1);
-    if (top) sweep(face, colors[i % 3], path, [0.043, 0.113, 0.108, 0.076, 0.005], 13, 8);
-    else {
-      for (const p of path) {
-        p[2] += 0.081 + random() * 0.047;
-        p[1] += 0.044 * random();
-      }
-      sweep(face, colors[i % 13 === 0 ? 4 : i % 4], path, [0.002, 0.009, 0.007, 0.005, 0.0003], 13, 4);
-    }
-  }
-  for (let j = 0; j < 50; j++) {
-    const f = j / 49;
-    sweep(
-      face,
-      colors[j % 4],
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 0.108,
+      edge = Math.abs(i) / 4,
+      bend = 0.146 - 0.18 * x + 0.074 * cos(i * 2);
+    const h = 0.975 - 0.32 * edge ** 1.8 + 0.062 * sin(i * 4 + 0.45);
+    lock(
       [
-        [0.301, 0.512, 0.417],
-        [0.104, 0.418 + f * 0.133, 0.581],
-        [-0.182, 0.376 + f * 0.159, 0.565],
-        [-0.371, 0.268 + f * 0.166, 0.441],
-        [-0.496, 0.212 + 0.151 * f, 0.252],
+        [x, 0.371 - 0.011 * edge, 0.373 - 0.151 * edge ** 2],
+        [x * 1.12 + 0.025 * sin(i), 0.53 - 0.019 * edge, 0.408 - 0.155 * edge ** 2],
+        [x * 1.18 + 0.088 * sin(i + 0.3), 0.723 - 0.14 * edge, 0.352 - 0.126 * edge ** 2],
+        [x + bend * 0.67, h - 0.069, 0.162],
+        [x + bend, h, -0.107],
+        [x * 0.94 + bend * 0.69, 0.518, -0.355],
       ],
-      [0.005, 0.016, 0.012, 0.008, 0.0004],
-      17,
-      5,
-    );
-  }
-  for (let i = 0; i < 14; i++) {
-    const f = i / 14;
-    sweep(
-      face,
-      colors[i % 4],
-      [
-        [0.199, 0.59, 0.501],
-        [-0.14, 0.512 + f * 0.133, 0.623],
-        [-0.371, 0.387 + f * 0.082, 0.481],
-        [-0.41 - 0.086 * f, 0.194 + 0.123 * f, 0.354],
-      ],
-      [0.006, 0.012, 0.009, 0.0001],
-      16,
-      5,
+      0.162 - 0.029 * edge + 0.018 * cos(i * 2),
+      i,
     );
   }
 }

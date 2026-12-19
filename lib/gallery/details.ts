@@ -4,7 +4,7 @@ import { loft, oval, sweep } from "./sculpt";
 
 export function makeHand(hand: T.Group, side: number, skin: T.Material) {
   const palm = group(hand),
-    nails = steel(0xd3987b, 0, 0.44);
+    nails = steel(0xf5bb9d, 0, 0.44);
   loft(
     palm,
     skin,
@@ -21,10 +21,15 @@ export function makeHand(hand: T.Group, side: number, skin: T.Material) {
   oval(palm, skin, 0.062 * side, -0.053, 0.024, 0.054, 0.076, 0.037, side * 0.23);
   batch(palm);
   // Local -Y points down the fingers. Index to little finger, then the opposed thumb.
-  const digits = [0.185, 0.205, 0.19, 0.149, 0.143].map((length, i) => {
+  const digits = [0.169, 0.187, 0.173, 0.137, 0.129].map((length, i) => {
     const thumb = i === 4,
       x = side * (thumb ? 0.081 : 0.074 - i * 0.0495);
-    const base = group(hand, x, thumb ? -0.022 : -0.122 + (i === 3 ? 0.014 : 0), thumb ? 0.026 : 0);
+    const base = group(
+      hand,
+      x,
+      thumb ? -0.022 : -0.122 + [0, -0.006, 0.001, 0.019, 0][i],
+      thumb ? 0.026 : 0,
+    );
     const radius = [0.0255, 0.026, 0.024, 0.022, 0.031][i];
     const phalanges: T.Group[] = [];
     let joint = base;
@@ -38,10 +43,11 @@ export function makeHand(hand: T.Group, side: number, skin: T.Material) {
         segment,
         skin,
         [
-          [-h - r * 0.79, r * 0.38, r * 0.38],
+          [-h - r * 0.88, r * 0.15, r * 0.16],
+          [-h - r * 0.77, r * 0.55, r * 0.53],
           [-h - r * 0.55, r * 0.82, r * 0.8],
           [-h, r, r * 0.97],
-          [-h * 0.51, r * 0.948, r * 0.96],
+          [-h * 0.55, r * 0.89, r * 0.91],
           [0, r, r],
           [r * 0.55, r * 0.76, r * 0.76],
         ],
@@ -49,20 +55,19 @@ export function makeHand(hand: T.Group, side: number, skin: T.Material) {
         12,
       );
       if (j === ratios.length - 1)
-        oval(segment, nails, 0, -h * 0.68, -r * 0.89, r * 0.651, h * 0.48, 0.004);
+        oval(segment, nails, 0, -h * 0.85, -r * 0.902, r * 0.635, r * 0.81, r * 0.139);
       batch(segment);
       joint = group(joint, 0, -h, 0);
     });
     return (open: number, t: number) => {
-      base.rotation.z =
-        side * (thumb ? 0.811 - 0.263 * (1 - open) : (0.95 - i) * (0.063 + 0.102 * open));
+      base.rotation.z = side * (thumb ? 0.811 - 0.263 * (1 - open) : (1.24 - i) * (0.041 + 0.088 * open));
       base.rotation.y = thumb ? -side * 0.74 : 0;
       phalanges.forEach(
         (joint, j) =>
           (joint.rotation.x = -(
             0.075 +
             0.027 * Math.sin(t * 3.2 + i) +
-            (0.155 + 0.045 * i) * (1 - open) * (j === 1 ? 1.59 : 1)
+            (0.155 + 0.045 * i) * (1 - open) * (j === 1 ? 1.52 : j === 0 ? 0.91 : 0.65)
           )),
       );
     };
@@ -73,10 +78,10 @@ export function makeHand(hand: T.Group, side: number, skin: T.Material) {
 // A sneaker last is lofted from heel to toe. The sole curves upward under the toes.
 export function sneaker(foot: T.Group, s: number) {
   const sole = steel(0xe9dfcb, 0.04, 0.53),
-    suede = steel(0xb9ac9b, 0, 0.83),
-    knit = steel(0xfaf1dc, 0, 0.74),
-    ink = steel(0x131628, 0.04, 0.54),
-    red = steel(0xff460f, 0.07, 0.4);
+    suede = steel(0xf69806, 0, 0.83),
+    knit = steel(0xffac09, 0, 0.74),
+    ink = steel(0xbd6713, 0.04, 0.54),
+    red = steel(0xffc442, 0.07, 0.4);
   const last = group(foot);
   last.rotation.x = Math.PI / 2;
   const sections = [

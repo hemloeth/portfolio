@@ -1,3 +1,4 @@
+import { BloomEffect, EffectComposer, EffectPass, RenderPass } from "postprocessing";
 import * as T from "three";
 import { batch, box, draw, glow, group, lit, mesh, steel, textPanel } from "./geometry";
 import { createGuide, shadowFloor } from "./guide";
@@ -141,8 +142,18 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
   });
   const guide = createGuide(city, halo);
   guide.root.scale.setScalar(0.884);
+  let bloom: EffectComposer | undefined;
+  let lastSize = "";
   const dark = new T.Color(0x06091c);
-  function render(renderer: T.WebGLRenderer, t: number, aspect: number, offset: number, time: number) {
+  function render(
+    renderer: T.WebGLRenderer,
+    t: number,
+    aspect: number,
+    offset: number,
+    time: number,
+    step: number,
+    gait: number,
+  ) {
     const portrait = aspect <= 1,
       center = 1 - T.MathUtils.smoothstep(t, 0, 0.56);
     camera.fov = T.MathUtils.radToDeg(
@@ -161,7 +172,7 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
     const walk = T.MathUtils.smoothstep(t, 0, 0.184);
     guide.root.position.set(-0.12 * center, 0, -9.19 * t);
     guide.root.rotation.y = -0.271 + walk * 3.41 + offset * 0.012;
-    guide.pose(time, walk, t * 29, -1);
+    guide.pose(time, walk * gait, step, t < 0.02 ? -1 : -2);
     trains.forEach(
       (o, i) => (o.position.x = (((time * (i ? 3 : 4.4) + i * 21) % 44) - 22) * (i ? 1 : -1) - 3.5),
     );
@@ -181,7 +192,29 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
     scene.background = overlay ? null : dark;
     renderer.autoClear = !overlay;
     if (overlay) renderer.clearDepth();
-    renderer.render(scene, camera);
+    if (t === 0 && renderer.domElement.clientWidth >= 1100 && !matchMedia("(pointer: coarse)").matches) {
+      if (!bloom) {
+        bloom = new EffectComposer(renderer);
+        bloom.addPass(new RenderPass(scene, camera));
+        bloom.addPass(
+          new EffectPass(
+            camera,
+            new BloomEffect({
+              intensity: 0.16,
+              luminanceThreshold: 0.83,
+              mipmapBlur: true,
+              levels: 3,
+            }),
+          ),
+        );
+      }
+      const { clientWidth: w, clientHeight: h } = renderer.domElement;
+      if (lastSize !== w + "x" + h) {
+        bloom.setSize(w, h, false);
+        lastSize = w + "x" + h;
+      }
+      bloom.render();
+    } else renderer.render(scene, camera);
     renderer.autoClear = true;
   }
   function hit(ray: T.Raycaster, x: number, y: number) {
@@ -192,5 +225,5 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
       ? 0
       : null;
   }
-  return { scene, render, hit, key };
+  return { scene, render, hit, key, dispose: () => bloom?.dispose() };
 }

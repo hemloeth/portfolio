@@ -126,7 +126,7 @@
   font-weight: 500;
 }
 .walk .info h1 {
-  font: 600 clamp(58px, 7.2vw, 130px)/1 var(--heading);
+  font: 600 clamp(58px, 7.2vw, 130px) / 1 var(--heading);
   letter-spacing: -0.075em;
   margin: 13px 0 12px;
 }
@@ -525,7 +525,7 @@
   border-radius: 30px;
 }
 .walk .info .mono {
-  font: 650 clamp(22px, 2.35vw, 46px)/1.08 var(--heading);
+  font: 650 clamp(22px, 2.35vw, 46px) / 1.08 var(--heading);
   letter-spacing: -0.035em;
   color: #fff;
   text-shadow: 0 2px 12px #000;
@@ -550,7 +550,7 @@
   text-shadow: none;
 }
 .walk .entrance .mono {
-  font: 500 clamp(13px, 1.1vw, 20px)/1.25 var(--mono);
+  font: 500 clamp(13px, 1.1vw, 20px) / 1.25 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -656,6 +656,40 @@
     display: none;
   }
   .walk .entrance p {
+    font-size: 12px;
+  }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .walk:not([data-room="-1"]) .shade {
+    background: linear-gradient(
+      #060910b0,
+      transparent 16% 46%,
+      #07091366 53.5%,
+      transparent 60% 81%,
+      #070913de
+    );
+  }
+  .walk .info:not(.entrance) {
+    width: 52%;
+    bottom: 17dvh;
+  }
+  .walk .info:not(.entrance) .mono {
+    font-size: min(4.3vw, 2.4dvh);
+    gap: 5px;
+  }
+  .walk .info:not(.entrance) h1 {
+    font-size: min(11.4vw, 6.8dvh);
+    margin: 1dvh 0;
+  }
+  .walk .info:not(.entrance) p {
+    flex-wrap: wrap;
+    gap: 3px 6px;
+    font-size: min(3vw, 1.6dvh);
+  }
+  .walk .info:not(.entrance) .cta {
+    margin-top: 1.6dvh;
+    padding-inline: 12px;
     font-size: 12px;
   }
 }

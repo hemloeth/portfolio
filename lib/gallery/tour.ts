@@ -1,3 +1,4 @@
+import { createAisle, layout } from "./aisle";
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { group, haloTexture, surfaceTexture } from "./geometry";
@@ -61,6 +62,7 @@ export async function tour(canvas: HTMLCanvasElement) {
     lensGuide = new T.PerspectiveCamera(42, 1, 0.1, 38);
   aisle.environment = source.texture;
   aisle.environmentIntensity = 0.63;
+  const track = createAisle(aisle);
   const guide = createGuide(aisle, halo, true),
     sun = shadowFloor(aisle);
   const edge = new T.DirectionalLight(0xa6dfff, 2.1);
@@ -79,6 +81,11 @@ export async function tour(canvas: HTMLCanvasElement) {
     previous = 0,
     stop = false;
   let cell = -1;
+  let view = layout(1, 1);
+  let step = 0,
+    gait = 0;
+  let width = 1,
+    height = 1;
   let animated = false,
     elapsed = 0;
   // A wheel or swipe rarely comes to rest on the exact exhibition coordinate.
@@ -87,8 +94,12 @@ export async function tour(canvas: HTMLCanvasElement) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    camera.aspect = w / h;
-    if (w < h) camera.setViewOffset(w, h, 0, h * 0.14, w, h);
+    width = w;
+    height = h;
+    view = layout(w, h);
+    camera.aspect = view.aspect;
+    if (view.portrait)
+      camera.setViewOffset(view.width, view.height, 0, -view.height * 0.055, view.width, view.height);
     else camera.clearViewOffset();
     const quality = Math.min(window.devicePixelRatio, 1.5, Math.sqrt(1110000 / (w * h)));
     renderer.setPixelRatio(quality);
@@ -159,28 +170,42 @@ export async function tour(canvas: HTMLCanvasElement) {
     });
     if (progress >= -0.36) {
       const id = Math.round(roomProgress);
-      const distance = Math.abs(progress - id);
-      const walking = T.MathUtils.smoothstep(distance, 0.015, 0.212);
-      const portrait = camera.aspect <= 1;
+      const { portrait } = view;
       const turn = rad(lens.getPoint(Math.min(1, fraction + 0.012)).x - yaw);
-      const x =
-        (portrait ? 0.642 : id === 0 ? 0.595 : 0.746) * (1 - walking) +
-        (0.5 + Math.sin(turn) * 0.11) * walking;
-      const y = portrait ? 0.419 : 0.55;
-      // Dolly in at stops. Fit the entire figure above the caption and controls.
-      const height = portrait ? Math.min(0.332, camera.aspect * 0.68) : 0.524;
-      lensGuide.setViewOffset(camera.aspect, 1, (0.5 - x) * camera.aspect, 0.5 - y, camera.aspect, 1);
-      lensGuide.position.z = (3.85 / (2 * height * Math.tan(rad(21)))) * (1 + 0.376 * walking);
-      guide.root.rotation.y = T.MathUtils.lerp(-0.325, Math.PI - turn * 0.59, walking) + offset * 0.007;
-      guide.pose(animated ? elapsed : 1.25, walking, progress * 64, id);
+      const x = portrait ? 0.728 : 0.831;
+      const y = portrait ? 0.69 : 0.494;
+      const aspect = width / height;
+      const size = portrait ? Math.min(0.272, aspect * 0.485) : Math.min(0.562, aspect * 0.329);
+      lensGuide.setViewOffset(aspect, 1, (0.5 - x) * aspect, 0.5 - y, aspect, 1);
+      lensGuide.position.z = (4 / (2 * size * Math.tan(rad(21)))) * (1 + 0.22 * gait);
+      guide.root.rotation.y = T.MathUtils.lerp(-0.34, Math.PI - 0.42 - turn * 0.38, gait);
+      guide.pose(animated ? elapsed : 1.25, gait, step, id);
+      track(step, projects[id].light);
+      // Render the room first so its offscreen reflection never inherits a scissor.
+      renderer.setViewport(0, height - view.height, view.width, view.height);
       renderer.render(scene, camera);
-      renderer.autoClear = false;
-      renderer.clearDepth();
+      renderer.setViewport(0, 0, width, height);
+      renderer.setScissor(
+        view.portrait ? 0 : view.width,
+        0,
+        view.portrait ? width : width - view.width,
+        view.portrait ? height - view.height : height,
+      );
+      renderer.setScissorTest(true);
       renderer.render(aisle, lensGuide);
-      renderer.autoClear = true;
+      renderer.setScissorTest(false);
     }
     if (progress < 0)
-      entrance.render(renderer, progress + 1, camera.aspect, offset, animated ? elapsed : 1.25);
+      entrance.render(
+        renderer,
+        progress + 1,
+        width / height,
+        offset,
+        animated ? elapsed : 1.25,
+        step,
+        gait,
+      );
+    canvas.dataset.gait = gait.toFixed(3);
     canvas.dataset.progress = progress.toFixed(4);
   }
   function draw(now: number) {
@@ -193,12 +218,19 @@ export async function tour(canvas: HTMLCanvasElement) {
     previous = now;
     if (animated) elapsed += Math.min(dt, 66) / 1000;
     const t = 1 - Math.exp(-dt / 95);
-    progress += t * (goal - progress);
+    const delta = t * (goal - progress);
+    progress += delta;
+    // Cap cadence on large wheel impulses. Ease both feet to rest on a mid-room pause.
+    const seconds = Math.min(dt, 100) / 1000;
+    const target = animated ? T.MathUtils.smoothstep(Math.abs(delta), 0.003 * seconds, 0.18 * seconds) : 0;
+    gait += (target - gait) * (1 - Math.exp(-dt / (target > gait ? 94 : 145)));
+    if (gait < 0.003 && target === 0) gait = 0;
+    step += Math.sign(delta) * Math.min(Math.abs(delta) * 39, seconds * 7.6);
     offset += t * (aim - offset);
     if (Math.abs(goal - progress) < 0.00019) progress = goal;
     if (Math.abs(aim - offset) < 0.007) offset = aim;
     render();
-    if (progress !== goal || aim !== offset || idle()) frame = requestAnimationFrame(draw);
+    if (progress !== goal || aim !== offset || gait > 0 || idle()) frame = requestAnimationFrame(draw);
   }
   function play() {
     if (frame || stop) return;
@@ -211,11 +243,14 @@ export async function tour(canvas: HTMLCanvasElement) {
       new T.Vector2(((x - b.left) * 2) / b.width - 1, 1 - ((y - b.top) * 2) / b.height),
       camera,
     );
-    if (progress < -0.5)
-      return entrance.hit(pick, x / b.width - b.left / b.width, (y - b.top) / b.height);
+    if (progress < -0.5) return entrance.hit(pick, x / b.width - b.left / b.width, (y - b.top) / b.height);
     const pointer = new T.Vector2((2 * (x - b.left)) / b.width - 1, 1 - (2 * (y - b.top)) / b.height);
+    const u = (x - b.left) / b.width,
+      v = (y - b.top) / b.height;
+    const onGuide = view.portrait ? v * height >= view.height : u * width >= view.width;
     pick.setFromCamera(pointer, lensGuide);
     if (
+      onGuide &&
       progress >= -0.36 &&
       pick.intersectObject(guide.root, true).some(({ object }) => {
         for (let o: T.Object3D | null = object; o; o = o.parent) if (!o.visible) return false;
@@ -223,6 +258,8 @@ export async function tour(canvas: HTMLCanvasElement) {
       })
     )
       return Math.max(0, Math.round(progress));
+    if (onGuide) return null;
+    pointer.set((2 * u * width) / view.width - 1, 1 - (2 * v * height) / view.height);
     pick.setFromCamera(pointer, camera);
     const obj = pick.intersectObjects(
       targets.filter(
@@ -262,9 +299,10 @@ export async function tour(canvas: HTMLCanvasElement) {
     },
     set(value: number, instant = false) {
       goal = T.MathUtils.clamp(value, -1, total);
-      if (progress === goal && offset === 0 && aim === 0) return;
+      if (progress === goal && offset === 0 && aim === 0 && gait === 0) return;
       if (instant) {
         progress = goal;
+        gait = 0;
         offset = aim = 0;
         render();
         if (idle()) play();
@@ -283,6 +321,7 @@ export async function tour(canvas: HTMLCanvasElement) {
       const resources = new T.Group();
       resources.add(scene, entrance.scene, aisle);
       sun.shadow.dispose();
+      entrance.dispose();
       entrance.key.shadow.dispose();
       resources.traverse((obj) => {
         if (obj instanceof T.Mesh && obj !== floor) {
