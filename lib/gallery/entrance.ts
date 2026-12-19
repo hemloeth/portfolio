@@ -1,6 +1,6 @@
 import * as T from "three";
 import { batch, box, draw, glow, group, lit, mesh, steel, textPanel } from "./geometry";
-import { createGuide } from "./guide";
+import { createGuide, shadowFloor } from "./guide";
 
 export function createEntrance(environment: T.Texture, halo: T.Texture) {
   const scene = new T.Scene(),
@@ -26,9 +26,7 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
     c.fillRect(0, 0, 32, 768);
   });
   mesh(city, new T.PlaneGeometry(180, 60), new T.MeshBasicMaterial({ map: sky }), 0, 1, -43);
-  const key = new T.DirectionalLight(0xffead0, 2.03);
-  key.position.set(-3, 4, 5);
-  scene.add(key);
+  const key = shadowFloor(scene);
   const rim = new T.PointLight(0x54daff, 31, 7);
   rim.position.set(2.7, 3.7, -0.98);
   scene.add(rim);
@@ -168,6 +166,7 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
       (o, i) => (o.position.x = (((time * (i ? 3 : 4.4) + i * 21) % 44) - 22) * (i ? 1 : -1) - 3.5),
     );
     const overlay = t >= 0.64;
+    key.visible = !overlay;
     city.visible = !overlay;
     doors.forEach((d, i) => {
       d.visible = t > 0.34 && t < 0.94;
@@ -193,5 +192,5 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
       ? 0
       : null;
   }
-  return { scene, render, hit };
+  return { scene, render, hit, key };
 }

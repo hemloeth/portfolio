@@ -1,262 +1,266 @@
 import * as T from "three";
-import { batch, box, disc, group, line, lit, mesh, ring, steel } from "./geometry";
+import { batch, box, disc, group, line, mesh, ring, steel } from "./geometry";
 import { lettering } from "./lettering";
 import { demonstrations } from "./skills";
+import { portrait } from "./portrait";
+import { loft, oval } from "./sculpt";
+import { makeHand, sneaker } from "./details";
 
-const sin = Math.sin;
 export function createGuide(parent: T.Object3D, halo: T.Texture, exhibits = false) {
   const root = group(parent),
-    hips = group(root, 0, 1.24),
+    hips = group(root, 0, 1.68),
     torso = group(hips),
     jacket = group(torso),
-    head = group(torso, 0, 1.56),
-    face = group(head);
-  const skin = steel(0xbc653e, 0, 0.63),
-    warm = steel(0x9b452e, 0, 0.64),
-    hair = steel(0x18111c, 0.045, 0.55),
-    strand = steel(0x2c1c24, 0.04, 0.53);
-  const dark = steel(0x12152a, 0, 0.65),
-    denim = steel(0x27304c, 0.04, 0.67),
-    cloth = steel(0xff5213, 0, 0.5),
-    hem = steel(0xca3210, 0, 0.58),
+    head = group(torso, 0, 1.463);
+  const skin = steel(0xac5e3b, 0, 0.63),
+    dark = steel(0x111322, 0, 0.76),
+    denim = steel(0x242941, 0, 0.66),
+    cloth = steel(0xf14a13, 0, 0.57),
+    hem = steel(0xab2c0a, 0, 0.65),
     cream = steel(0xffedd3, 0, 0.58),
-    white = steel(0xfffbf0, 0, 0.41),
-    pupil = steel(0x180f15, 0.03, 0.24),
-    gold = steel(0xf4aa48, 0.72, 0.29),
-    shine = lit(0xffffff);
-  function ball(
-    g: T.Group,
-    m: T.Material,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    tilt = 0,
-  ) {
-    const b = mesh(g, new T.SphereGeometry(1, exhibits ? 16 : 32, exhibits ? 12 : 22), m, x, y, z);
-    b.scale.set(w, h, d);
-    b.rotation.z = tilt;
-    return b;
-  }
-  const shadow = mesh(
-    root,
-    new T.PlaneGeometry(2.2, 1.11),
-    new T.MeshBasicMaterial({
-      map: halo,
-      color: 0,
-      transparent: true,
-      opacity: 0.92,
-      depthWrite: false,
-    }),
-    0,
-    0.019,
-    0,
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  // Taper the cheeks to a narrower chin and bring the jaw forward.
-  const skull = new T.SphereGeometry(1, 48, 36),
-    pos = skull.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i),
-      jaw = Math.max(0, -y);
-    pos.setXYZ(
-      i,
-      pos.getX(i) * 0.607 * (1 - 0.16 * jaw * jaw),
-      0.673 * y,
-      pos.getZ(i) * 0.548 + 0.118 * jaw * jaw,
-    );
-  }
-  skull.computeVertexNormals();
-  mesh(face, skull, skin);
-  ball(face, skin, 0, -0.125, 0.535, 0.093, 0.081, 0.095);
-  ball(face, warm, 0, -0.167, 0.562, 0.064, 0.028, 0.044);
-  const eyes = group(head, 0, -0.023, 0);
-  for (const s of [-1, 1]) {
-    ball(face, skin, s * 0.594, -0.074, 0, 0.122, 0.165, 0.092, s * -0.19);
-    ball(face, warm, s * 0.625, -0.076, 0.057, 0.068, 0.094, 0.049);
-    const eye = group(eyes, 0.237 * s, 0, 0.489, s * 0.295);
-    ball(eye, white, 0, 0, 0, 0.137, 0.149, 0.061);
-    ball(eye, pupil, -s * 0.009, 0.003, 0.044, 0.087, 0.112, 0.04);
-    ball(eye, warm, -s * 0.009, -0.012, 0.061, 0.071, 0.089, 0.027);
-    ball(eye, pupil, -s * 0.009, 0.004, 0.078, 0.062, 0.083, 0.02);
-    ball(eye, shine, -0.033, 0.049, 0.098, 0.024, 0.024, 0.009);
-    ball(eye, shine, 0.03, -0.034, 0.096, 0.01, 0.01, 0.008);
-    line(
-      eye,
-      hair,
-      [
-        [-0.136, 0.027, 0],
-        [-0.088, 0.118, 0.021],
-        [0, 0.149, 0.018],
-        [0.093, 0.114, 0.018],
-        [0.137, 0.036, 0],
-      ],
-      0.013,
-    );
-    const brow = group(face, 0.243 * s, 0.204 + (s > 0 ? 0.03 : 0), 0.459, 0.36 * s);
-    line(
-      brow,
-      hair,
-      [
-        [-s * 0.131, 0, 0.02],
-        [0, 0.049, 0.023],
-        [0.101 * s, 0.044, 0.003],
-        [s * 0.159, 0.011, -0.028],
-      ],
-      0.031,
-    );
-    ball(face, hair, s * 0.539, 0.17, 0.11, 0.079, 0.246, 0.183, -s * 0.085);
-  }
-  ring(face, gold, 0.65, -0.217, 0.065, 0.052, 0.013, "z");
-  line(
-    face,
-    hair,
+    zip = steel(0xaaaab1, 0.7, 0.29);
+  head.scale.setScalar(0.588);
+  const eyes = portrait(head, skin, exhibits);
+  disc(jacket, skin, 0, 1.042, 0, 0.143, 0.352);
+  loft(
+    jacket,
+    dark,
     [
-      [-0.176, -0.294, 0.482],
-      [-0.107, -0.337, 0.485],
-      [0, -0.358, 0.487],
-      [0.097, -0.337, 0.486],
-      [0.187, -0.275, 0.483],
+      [-0.119, 0.313, 0.206],
+      [0.016, 0.373, 0.227],
+      [0.337, 0.31, 0.211],
+      [0.718, 0.389, 0.243],
+      [0.856, 0.398, 0.205],
+      [0.987, 0.198, 0.175],
     ],
-    0.021,
+    0.75,
   );
-  line(
-    face,
-    white,
+  oval(jacket, denim, 0, 0.914, -0.118, 0.401, 0.151, 0.267);
+  ring(jacket, dark, 0, 0.925, 0, 0.232, 0.076);
+  loft(
+    jacket,
+    dark,
     [
-      [-0.139, -0.305, 0.49],
-      [0, -0.334, 0.495],
-      [0.144, -0.294, 0.49],
+      [-0.062, 0.37, 0.237],
+      [0.071, 0.391, 0.235],
     ],
-    0.016,
+    0.68,
   );
-  ball(face, strand, 0, -0.534, 0.381, 0.123, 0.058, 0.039);
-  // Layered, swept hair with individually tilted locks.
-  ball(face, hair, 0, 0.306, -0.103, 0.656, 0.566, 0.562);
-  for (let j = 0; j < 8; j++) {
-    const f = j / 7;
-    ball(
-      face,
-      j % 3 === 1 ? strand : hair,
-      -0.47 + 0.134 * j,
-      0.499 + 0.161 * sin(f * 3.2),
-      0.274 + 0.06 * sin(f * 3),
-      0.176,
-      0.334 - 0.062 * f,
-      0.228,
-      -0.88 + 0.51 * f,
-    );
-  }
-  ball(face, hair, -0.27, 0.525, 0.436, 0.39, 0.165, 0.162, 0.42);
-  ball(face, strand, -0.36, 0.465, 0.459, 0.267, 0.092, 0.115, 0.61);
-  ball(face, hair, 0.41, 0.479, 0.343, 0.299, 0.147, 0.179, -0.83);
-  batch(face);
-  // Streetwear, ribbed cuffs, hoodie strings and a raised varsity patch.
-  disc(jacket, skin, 0, 0.933, 0, 0.175, 0.392);
-  box(jacket, dark, 0, 0.428, 0, 0.84, 1.013, 0.527, 0.246);
-  ball(jacket, denim, 0, 0.803, -0.185, 0.493, 0.255, 0.326);
-  ring(jacket, dark, 0, 0.84, 0, 0.302, 0.094);
-  box(jacket, dark, 0, 0.01, 0, 0.831, 0.198, 0.54, 0.077);
-  const patch = group(jacket, 0, 0.538, 0.227);
-  lettering(patch, "RA", cream, 0.301, 0.161, 0);
+  const patch = group(jacket, 0, 0.672, 0.203);
+  lettering(patch, "RA", cream, 0.233, 0.122, 0);
   for (const s of [-1, 1]) {
-    box(jacket, cloth, s * 0.354, 0.439, 0, 0.307, 0.948, 0.562, 0.141).rotation.z = -s * 0.042;
+    const shell = group(jacket);
+    loft(
+      shell,
+      cloth,
+      [
+        [0.015, 0.107, 0.207, 0, s * 0.267],
+        [0.084, 0.114, 0.237, 0, s * 0.276],
+        [0.146, 0.13, 0.246, 0, s * 0.276],
+        [0.237, 0.117, 0.235, 0, s * 0.266],
+        [0.466, 0.121, 0.232, 0, s * 0.259],
+        [0.779, 0.144, 0.251, 0, s * 0.288],
+        [0.897, 0.144, 0.184, 0, s * 0.279],
+        [0.982, 0.097, 0.118, 0, s * 0.21],
+      ],
+      0.64,
+    );
     line(
-      jacket,
+      shell,
+      zip,
+      [
+        [s * 0.175, 0.888, 0.164],
+        [s * 0.161, 0.691, 0.236],
+        [s * 0.159, 0.38, 0.216],
+        [s * 0.174, 0.081, 0.218],
+      ],
+      0.007,
+    );
+    line(
+      shell,
       cream,
       [
-        [s * 0.177, 0.812, 0.208],
-        [s * 0.212, 0.719, 0.289],
-        [s * 0.226, 0.487, 0.299],
+        [s * 0.143, 0.939, 0.195],
+        [s * 0.173, 0.794, 0.256],
+        [s * 0.19, 0.527, 0.242],
       ],
-      0.013,
+      0.01,
     );
+    box(shell, zip, s * 0.19, 0.522, 0.241, 0.02, 0.051, 0.024);
     line(
-      jacket,
+      shell,
       hem,
       [
-        [s * 0.429, 0.355, 0.263],
-        [s * 0.268, 0.204, 0.276],
+        [s * 0.355, 0.372, 0.201],
+        [s * 0.264, 0.228, 0.252],
+        [s * 0.223, 0.183, 0.236],
       ],
-      0.024,
+      0.021,
     );
   }
   batch(jacket);
+  function contact(width: number, depth: number) {
+    const plane = mesh(
+      root,
+      new T.PlaneGeometry(width, depth),
+      new T.MeshBasicMaterial({ map: halo, color: 0, transparent: true, depthWrite: false }),
+      0,
+      0.012,
+      0,
+    );
+    plane.rotation.x = -Math.PI / 2;
+    return plane;
+  }
+  contact(2.36, 1.13).material.opacity = 0.63;
   const limbs = [-1, 1].map((s) => {
-    const leg = group(hips, s * 0.214, 0, 0, s * 0.104),
+    const leg = group(hips, 0.17 * s),
       thigh = group(leg);
-    box(thigh, denim, 0, -0.261, 0, 0.381, 0.777, 0.433, 0.158);
-    box(thigh, dark, s * 0.151, -0.27, 0.032, 0.112, 0.292, 0.325, 0.047);
+    loft(
+      thigh,
+      denim,
+      [
+        [-0.843, 0.133, 0.127],
+        [-0.758, 0.14, 0.162, 0.014],
+        [-0.696, 0.139, 0.153],
+        [-0.618, 0.144, 0.141],
+        [-0.44, 0.152, 0.181],
+        [-0.122, 0.179, 0.214],
+        [0.029, 0.172, 0.197],
+      ],
+      0.81,
+    );
+    box(thigh, dark, s * 0.143, -0.347, 0.014, 0.063, 0.257, 0.246, 0.03);
+    box(thigh, denim, s * 0.166, -0.261, 0.015, 0.044, 0.07, 0.257, 0.016);
     batch(thigh);
-    const knee = group(leg, 0, -0.527),
+    const knee = group(leg, 0, -0.777),
       shin = group(knee);
-    box(shin, denim, 0, -0.222, 0, 0.337, 0.666, 0.368, 0.14);
-    disc(shin, dark, 0, -0.434, 0, 0.181, 0.113);
+    loft(
+      shin,
+      denim,
+      [
+        [-0.709, 0.114, 0.105],
+        [-0.635, 0.143, 0.143],
+        [-0.596, 0.127, 0.138, 0.022],
+        [-0.534, 0.139, 0.147],
+        [-0.488, 0.127, 0.141],
+        [-0.227, 0.141, 0.16, -0.018],
+        [-0.133, 0.131, 0.133],
+        [-0.075, 0.143, 0.148],
+        [0.021, 0.136, 0.159],
+        [0.081, 0.135, 0.11],
+      ],
+      0.83,
+    );
+    disc(shin, dark, 0, -0.647, 0, 0.135, 0.081);
     batch(shin);
-    const foot = group(knee, 0, -0.548, 0, s * 0.126);
-    box(foot, cream, 0, -0.081, 0.104, 0.411, 0.158, 0.675, 0.063);
-    box(foot, white, 0, 0.005, 0.091, 0.393, 0.233, 0.617, 0.113);
-    box(foot, cloth, 0, 0.055, -0.05, 0.407, 0.207, 0.339, 0.086);
-    for (let i = 0; i < 3; i++)
-      box(foot, denim, 0, 0.139 - i * 0.016, 0.095 + i * 0.064, 0.248, 0.029, 0.032, 0.014);
-    batch(foot);
-    const arm = group(torso, s * 0.477, 0.737, 0),
+    const foot = group(knee, 0, -0.777);
+    sneaker(foot, s);
+    const shade = contact(0.777, 1.32);
+    const arm = group(torso, s * 0.387, 0.83),
       upper = group(arm);
-    ball(upper, cloth, 0, -0.177, 0, 0.179, 0.369, 0.199);
-    disc(upper, cream, 0, -0.233, 0, 0.203, 0.052);
+    loft(upper, cloth, [
+      [-0.569, 0.121, 0.117],
+      [-0.508, 0.146, 0.139],
+      [-0.462, 0.127, 0.126],
+      [-0.332, 0.14, 0.135],
+      [-0.121, 0.156, 0.162],
+      [0.034, 0.141, 0.148],
+      [0.097, 0.106, 0.11],
+      [0.122, 0.038, 0.05],
+    ]);
+    disc(upper, dark, 0, -0.217, 0, 0.161, 0.084);
+    disc(upper, cream, 0, -0.204, 0, 0.163, 0.018);
     batch(upper);
-    const elbow = group(arm, 0, -0.421),
+    const elbow = group(arm, 0, -0.518),
       sleeve = group(elbow);
-    ball(sleeve, cloth, 0, -0.134, 0, 0.17, 0.306, 0.18);
-    disc(sleeve, hem, 0, -0.346, 0, 0.132, 0.115);
+    loft(sleeve, cloth, [
+      [-0.442, 0.093, 0.092],
+      [-0.384, 0.136, 0.132],
+      [-0.342, 0.114, 0.116],
+      [-0.272, 0.129, 0.134],
+      [-0.145, 0.132, 0.136],
+      [-0.083, 0.123, 0.125],
+      [-0.034, 0.139, 0.135],
+      [0.065, 0.116, 0.114],
+    ]);
+    disc(sleeve, dark, 0, -0.424, 0, 0.099, 0.106);
     batch(sleeve);
-    const hand = group(elbow, 0, -0.455);
-    ball(hand, skin, 0, -0.037, 0, 0.131, 0.156, 0.076);
-    for (let k = 0; k < 4; k++)
-      ball(
-        hand,
-        skin,
-        (k - 1.5) * 0.063,
-        -0.184 + Math.abs(k - 1.5) * 0.018,
-        0,
-        0.035,
-        0.125 - Math.abs(k - 1.4) * 0.022,
-        0.042,
-        (k - 1.5) * 0.109,
-      );
-    ball(hand, skin, s * 0.123, -0.044, 0.037, 0.05, 0.116, 0.048, s * 0.658);
-    batch(hand);
-    return { leg, knee, foot, arm, elbow, hand };
+    const hand = group(elbow, 0, -0.534);
+    const curl = makeHand(hand, s, skin);
+    return { leg, knee, foot, shade, arm, elbow, hand, curl };
+  });
+  hips.traverse((o) => {
+    if (o instanceof T.Mesh) o.castShadow = true;
   });
   const demo = exhibits ? demonstrations(root) : null;
   function pose(time: number, travel: number, step: number, id: number) {
-    const beat = sin(time * 2.7),
+    const beat = Math.sin(time * 2.34),
       idle = 1 - travel,
-      phase = time % 5.9;
-    const wave = id < 0 ? 1 - T.MathUtils.smoothstep(phase, 2.4, 3.51) : 0;
+      phase = time % 6;
+    const wave = id < 0 ? 1 - T.MathUtils.smoothstep(phase, 2.47, 3.45) : 0;
     const action = demo?.(id, time, idle) ?? 0;
-    hips.position.y = 1.24 + travel * 0.052 * Math.abs(sin(step));
-    torso.rotation.set(-0.087 * travel, 0.099 * sin(step) * travel, 0.026 * beat * idle);
+    hips.position.y = 1.688 + travel * (-0.042 - 0.029 * Math.cos(2 * step));
+    torso.rotation.set(0.075 * travel, 0.102 * Math.sin(step) * travel, 0.021 * beat * idle);
     head.rotation.set(
-      0.039 * beat,
-      0.183 + idle * 0.124 * sin(time * 1.57),
-      idle * (0.054 + 0.057 * sin(time * 1.86)),
+      0.076 + 0.033 * beat,
+      0.24 + idle * 0.108 * Math.sin(time * 1.57),
+      idle * (0.037 + 0.043 * Math.sin(time * 1.86)),
     );
-    eyes.scale.y = 1 - 0.96 * Math.exp(-Math.pow((phase - 3.64) / 0.089, 2));
-    limbs.forEach(({ leg, knee, foot, arm, elbow, hand }, i) => {
+    eyes.scale.y = 1 - 0.951 * Math.exp(-Math.pow((phase - 3.64) / 0.089, 2));
+    limbs.forEach(({ leg, knee, foot, shade, arm, elbow, hand, curl }, i) => {
       const s = i ? 1 : -1,
-        swing = s * sin(step) * travel;
-      leg.rotation.x = 0.49 * swing;
-      leg.rotation.z = s * 0.092 * idle;
-      knee.rotation.x = -Math.max(0, s * Math.cos(step)) * 0.649 * travel;
-      foot.rotation.x = -leg.rotation.x - knee.rotation.x * 0.58;
-      const raise = i ? (wave * (2.26 + 0.182 * sin(time * 8.6)) + action) * idle : 0;
-      arm.rotation.set(-swing * 0.49 - 0.12, 0, s * (0.213 + 0.025 * beat + raise * 0.51));
-      elbow.rotation.set(-0.176 - 0.096 * beat, 0, s * (0.041 + raise * 0.54));
-      hand.rotation.z = raise * 0.175 * sin(time * 8);
+        swing = s * Math.sin(step) * travel;
+      // Solve a two-link leg against a foot target. Only the returning foot lifts.
+      const lift = Math.max(0, s * Math.cos(step)) ** 1.65 * travel;
+      const stride = 0.354 * swing + 0.043 * s * idle;
+      const reach = hips.position.y - 0.162 - lift * 0.194;
+      const bend = Math.acos(Math.min(1, Math.hypot(reach, stride) / 1.554));
+      leg.rotation.x = -Math.atan2(stride, reach) - bend;
+      leg.rotation.z = s * 0.063 * idle;
+      knee.rotation.x = 2 * bend;
+      foot.rotation.x = -leg.rotation.x - knee.rotation.x + 0.239 * lift - 0.071 * swing;
+      shade.position.set(s * (0.17 + 0.099 * idle), 0.014, stride + 0.114);
+      shade.material.opacity = 0.92 - 0.69 * lift;
+      const raise = i ? (wave * (2.18 + 0.104 * Math.sin(time * 7.5)) + action) * idle : 0;
+      arm.rotation.set(0.411 * swing - 0.066, 0, s * (0.108 + 0.021 * beat + raise * 0.418));
+      elbow.rotation.set(-0.247 - 0.11 * beat, 0, s * (0.036 + raise * 0.687));
+      hand.rotation.set(
+        -0.06,
+        s * (-1.31 + Math.min(1, raise) * 1.39),
+        raise * 0.113 * Math.sin(time * 7),
+      );
+      curl(Math.min(1, raise * 0.611), time);
     });
   }
   return { root, pose };
+}
+
+// The floor only catches the soft shadow. Contact patches keep each planted sole grounded.
+export function shadowFloor(scene: T.Scene) {
+  const light = new T.DirectionalLight(0xffe2cb, 1.55);
+  light.position.set(-3.6, 7, 4);
+  light.castShadow = true;
+  Object.assign(light.shadow.camera, {
+    left: -3.5,
+    right: 3.5,
+    bottom: -3.5,
+    top: 3.5,
+    near: 0.5,
+    far: 17,
+  });
+  light.shadow.camera.updateProjectionMatrix();
+  light.shadow.mapSize.set(512, 512);
+  light.shadow.normalBias = 0.018;
+  light.shadow.radius = 3;
+  scene.add(light);
+  const floor = mesh(
+    scene,
+    new T.PlaneGeometry(15, 15),
+    new T.ShadowMaterial({ opacity: 0.39, depthWrite: false }),
+    0,
+    0.005,
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  return light;
 }

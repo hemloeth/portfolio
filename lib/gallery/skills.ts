@@ -115,7 +115,7 @@ export function demonstrations(root: T.Group) {
   return (id: number, t: number, weight: number) => {
     models.forEach((o, i) => {
       o.visible = i === id && weight > 0.2;
-      o.scale.setScalar(weight);
+      o.scale.setScalar(weight * 0.81);
     });
     return 1.49 + exhibits[id](t);
   };
