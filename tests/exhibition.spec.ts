@@ -122,12 +122,15 @@ test("@mouse walk, turn, select the projector and reach all nine physical exhibi
   await expect(canvas).toBeVisible({ timeout: 25000 });
   const progress = () => canvas.evaluate((el) => Number(el.dataset.progress));
   await expect(page.locator(".skills button")).toHaveCount(9);
-  await page.mouse.click(1285, 445);
+  await page.getByRole("button", { name: "Explore SEO" }).click();
   await expect(page.locator("h1")).toHaveText("Saanjh");
   await page.locator(".signature").click();
   await expect.poll(progress).toBe(-1);
   await page.locator(".entrance .cta").click();
   await expect.poll(progress).toBe(0);
+  await page.mouse.click(842, 590);
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Raakh");
+  await page.keyboard.press("Escape");
   await page.mouse.click(1050, 505);
   await expect(page.getByRole("dialog")).toHaveAccessibleName("Raakh");
   await page.keyboard.press("Escape");
@@ -142,6 +145,9 @@ test("@mouse walk, turn, select the projector and reach all nine physical exhibi
     }, i);
     await expect.poll(progress, { timeout: 10000 }).toBe(i);
     await expect(page.locator("h1")).toHaveText(projects[i].title);
+    const shot = () => page.screenshot({ clip: { x: 1010, y: 460, width: 355, height: 324 } });
+    const before = await shot();
+    await expect.poll(async () => !(await shot()).equals(before)).toBe(true);
     if (i === 1) {
       await page.mouse.click(820, 425);
       await expect(page.getByRole("dialog")).toHaveAccessibleName("Stryde");

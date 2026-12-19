@@ -28,7 +28,7 @@ Open [localhost on port 3000](http://localhost:3000). If you already have the so
 - Click a 3D object, its framed print or **View case study** for the brief, approach, deliverables and samples. The motion study plays only when requested.
 - Use arrow keys, Page Up, Page Down, Home or End to navigate and Escape to close a panel. Arrow navigation wraps at the ends of the walk.
 - Use the wave button to toggle reduced motion. The system preference applies until you make a choice. In reduced motion, navigation changes rooms immediately.
-- Phones and desktops open in a live 3D entrance. Pick a skill, use Enter gallery or scroll through the portal. Swipe vertically to walk and drag horizontally to look around. WebGL 2 is required. Use Retry after enabling hardware acceleration.
+- Phones and desktops open in a live 3D entrance. Pick a skill, use Enter gallery or follow the guide from the rooftop. Swipe vertically to walk and drag horizontally to look around. WebGL 2 is required. Use Retry after enabling hardware acceleration.
 
 ### Direct links
 
@@ -83,7 +83,7 @@ The suite checks all nine case studies, assets, sample controls, links, history,
 | `app/` | Next.js App Router, fonts and responsive styling. Both `/` and `/gallery` open the walkthrough. |
 | `components/Exhibition.tsx` | Gallery layout and case study entry |
 | `components/Scene.tsx` | WebGL canvas, loading and retry states |
-| `lib/gallery/entrance.ts`, `lettering.ts` | Pickable skill symbols, entry portal and extruded lettering from Space Grotesk Bold (SIL OFL license in `docs/lettering-license.txt`) |
+| `lib/gallery/entrance.ts`, `lettering.ts` | Rooftop skyline, express trains and extruded lettering from Space Grotesk Bold (SIL OFL license in `docs/lettering-license.txt`) |
 | `lib/gallery/path.ts` | Room positions, camera path, view direction and field of view |
 | `lib/gallery/tour.ts` | Three.js renderer, camera, picking, resource cleanup and visibility |
 | `lib/gallery/rooms.ts`, `floor.ts` | Walls, ceiling, light strips, thresholds, signage, wall prints and floor reflections |
@@ -96,6 +96,6 @@ The suite checks all nine case studies, assets, sample controls, links, history,
 | `public/art/` | Local WebP posters and thumbnails |
 | `tests/exhibition.spec.ts` | Playwright browser coverage |
 
-The live walkthrough places physical meshes at fixed world coordinates. The camera follows a spline through the passage between rooms. Translation, yaw and lens angle change with scroll position. Reflections use a lower-resolution mirrored camera. Frames stop when the view settles inside the gallery. At the entrance, `lib/gallery/guide.ts` animates a custom robot guide with a blinking visor, articulated arms and a floating pose. Select the guide to enter. The idle animation pauses in reduced motion and when a panel is open.
+The live walkthrough places physical meshes at fixed world coordinates. The camera follows a spline through the passage between rooms. Translation, yaw and lens angle change with scroll position. Reflections use a lower-resolution mirrored camera. `lib/gallery/guide.ts` animates the original male character. Scroll distance drives his stride and the camera follows him down the aisle. `lib/gallery/skills.ts` contains a distinct animated demonstration for each discipline. Select the guide to enter or open the current case study. Idle animation pauses in reduced motion and while a panel is open.
 
 The posters are original AI-generated concept artwork. The objects and architecture are modelled procedurally in the project. If changing an exhibit, update the model and project data together. Keep the department ID stable so existing links continue to work.

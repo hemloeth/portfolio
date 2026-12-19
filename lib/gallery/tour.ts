@@ -8,6 +8,7 @@ import { stoneFloor } from "./floor";
 
 import { lens, local, rail, rooms } from "./path";
 import { installation } from "./objects";
+import { createGuide } from "./guide";
 import { createEntrance } from "./entrance";
 import { projects } from "@/data/projects";
 const rad = T.MathUtils.degToRad;
@@ -53,6 +54,10 @@ export async function tour(canvas: HTMLCanvasElement) {
   );
   const floor = stoneFloor(scene, noise, canvas.clientWidth < 800);
   const entrance = createEntrance(source.texture, halo);
+  const guide = createGuide(scene, halo, true);
+  guide.root.scale.setScalar(0.489);
+  const guideLight = new T.PointLight(0xffeddf, 5, 3.7);
+  scene.add(guideLight);
   const pick = new T.Raycaster();
   const targets: T.Object3D[] = [...pieces, ...posters, stage];
   const total = rooms.length - 1;
@@ -66,7 +71,8 @@ export async function tour(canvas: HTMLCanvasElement) {
   let cell = -1;
   let animated = false,
     elapsed = 0;
-  const idle = () => animated && progress === -1 && goal === -1;
+  // A wheel or swipe rarely comes to rest on the exact exhibition coordinate.
+  const idle = () => animated && progress === goal && Math.abs(goal - Math.round(goal)) < 0.18;
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -133,7 +139,7 @@ export async function tour(canvas: HTMLCanvasElement) {
       0,
       "YXZ",
     );
-    const framing = Math.max(1, 1.42 / camera.aspect);
+    const framing = Math.max(1, 1.5 / camera.aspect);
     camera.fov = Math.min(122, 2 * T.MathUtils.radToDeg(Math.atan(Math.tan(rad(fov / 2)) * framing)));
     camera.updateProjectionMatrix();
     reels.forEach((r, i) => (r.rotation.z = roomProgress * 7.5 + i * 0.39));
@@ -141,7 +147,29 @@ export async function tour(canvas: HTMLCanvasElement) {
     pieces.forEach((obj, id) => {
       if (id > 1) obj.rotation.y = rooms[id].side * T.MathUtils.clamp(progress - id, -0.58, 0.4) * 1.63;
     });
-    if (progress >= -0.58) renderer.render(scene, camera);
+    if (progress >= -0.36) {
+      const id = Math.round(roomProgress);
+      const distance = Math.abs(progress - id);
+      const walking = T.MathUtils.smoothstep(distance, 0.015, 0.212);
+      // Keep the guide on the floor in front of the dolly, easing toward the aisle on turns.
+      const bearing = -rad(yaw);
+      const portrait = camera.aspect < 1;
+      const depth = T.MathUtils.lerp(portrait ? 4.62 : 6.58, 4.03, walking);
+      // The trainer and odd-numbered installations occupy the right side of the aisle.
+      const aisle = portrait ? 0.394 : id === 0 ? 0.139 : id % 2 ? 0.556 : 0.452;
+      const x = aisle * depth * (1 - walking * walking);
+      guide.root.position.set(
+        camera.position.x + x * Math.cos(bearing) - depth * Math.sin(bearing),
+        0.015,
+        camera.position.z - x * Math.sin(bearing) - depth * Math.cos(bearing),
+      );
+      guide.root.rotation.y =
+        bearing + T.MathUtils.lerp(id === 0 && !portrait ? -0.33 : -0.63, Math.PI, walking);
+      guideLight.position.copy(guide.root.position).lerp(camera.position, 0.22);
+      guideLight.position.y = 1.95;
+      guide.pose(animated ? elapsed : 1.25, walking, progress * 68, id);
+      renderer.render(scene, camera);
+    }
     if (progress < 0)
       entrance.render(renderer, progress + 1, camera.aspect, offset, animated ? elapsed : 1.25);
     canvas.dataset.progress = progress.toFixed(4);
@@ -149,12 +177,12 @@ export async function tour(canvas: HTMLCanvasElement) {
   function draw(now: number) {
     frame = 0;
     const dt = T.MathUtils.clamp(now - previous, 0, 240);
-    if (idle() && aim === offset && dt < 31) {
+    if (idle() && aim === offset && dt < (progress < 0 ? 31 : 45)) {
       frame = requestAnimationFrame(draw);
       return;
     }
     previous = now;
-    if (animated && progress < 0) elapsed += Math.min(dt, 66) / 1000;
+    if (animated) elapsed += Math.min(dt, 66) / 1000;
     const t = 1 - Math.exp(-dt / 95);
     progress += t * (goal - progress);
     offset += t * (aim - offset);
@@ -176,6 +204,14 @@ export async function tour(canvas: HTMLCanvasElement) {
     );
     if (progress < -0.5)
       return entrance.hit(pick, x / b.width - b.left / b.width, (y - b.top) / b.height);
+    if (
+      progress >= -0.36 &&
+      pick.intersectObject(guide.root, true).some(({ object }) => {
+        for (let o: T.Object3D | null = object; o; o = o.parent) if (!o.visible) return false;
+        return !((object as T.Mesh).material as T.Material).transparent;
+      })
+    )
+      return Math.max(0, Math.round(progress));
     const obj = pick.intersectObjects(
       targets.filter(
         (_, i) => Math.abs(progress - (i % rooms.length)) < 1 || (targets[i] === stage && progress < 2),
@@ -210,7 +246,7 @@ export async function tour(canvas: HTMLCanvasElement) {
     hit,
     animate(enabled: boolean) {
       animated = enabled;
-      if (progress < 0) play();
+      play();
     },
     set(value: number, instant = false) {
       goal = T.MathUtils.clamp(value, -1, total);

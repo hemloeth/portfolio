@@ -583,6 +583,16 @@
 .walk .entrance .cta:hover {
   background: white;
 }
+.walk[data-room="-1"] .shade {
+  background:
+    linear-gradient(90deg, #07081afc 0%, #09091af2 22%, #0b0b20cf 37%, transparent 62%),
+    linear-gradient(180deg, #03041b88, transparent 19% 71%, #04051cef);
+}
+@media (max-aspect-ratio: 1/1) {
+  .walk[data-room="-1"] .shade {
+    background: linear-gradient(180deg, #03041bba, transparent 13% 45%, #07091afd 60%);
+  }
+}
 .walk[data-room="-1"] .guide {
   display: none;
 }
