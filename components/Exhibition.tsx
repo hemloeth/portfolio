@@ -1,74 +1,64 @@
 "use client";
-import { ArrowUpRight, Mouse, Sparkle, MoveHorizontal } from "lucide-react";
+import { ArrowUpRight, Mouse, MoveHorizontal } from "lucide-react";
 import type { CSSProperties } from "react";
-import Scene from "./Scene";
-import { Departments, Header, StepButton } from "./Navigation";
-import Panels from "./Panels";
-import { useExhibition } from "@/lib/useExhibition";
 import { projects, numberOf } from "@/data/projects";
+import { useExhibition } from "@/lib/useExhibition";
+import { Masthead, Departments } from "./Navigation";
+import Scene from "./Scene";
+import Panels from "./Panels";
 
 export default function Exhibition() {
-  const { active, panel, go, advance, swipe, reduced, toggle } = useExhibition();
+  const state = useExhibition();
+  const { scroll, mode, active, reduced, go, handlers, ready, full, panel } = state;
   const project = projects[active];
-  const open = () => go(active, "case");
+  const end = projects.length - 1;
   return (
-    <div
-      className="exhibition"
+    <main
+      aria-label="Portfolio exhibition"
+      className="walk"
+      ref={scroll}
+      data-mode={mode}
       data-reduced={reduced}
-      style={{ "--light": project.light } as CSSProperties}
+      data-room={active}
+      style={{ "--accent": active ? project.light : "#ff7740", "--steps": end } as CSSProperties}
+      {...handlers}
     >
-      <Header
-        reduced={reduced}
-        toggle={toggle}
-        about={() => go(active, "about")}
-        index={() => go(active, "index")}
-        home={() => go(0)}
-      />
-      <main aria-label="Portfolio exhibition" {...swipe}>
-        <div className="kicker mono">
-          {project.featured ? (
+      <div className="viewport">
+        <Scene {...state} />
+        <div className="shade" />
+        <Masthead {...state} />
+        <section className="info" aria-live="polite">
+          <div className="mono">
+            <b>{numberOf(active)}</b> / {project.department}
+          </div>
+          <h1>{project.title}</h1>
+          <p>
+            {project.format} <i /> Concept Work
+          </p>
+          <button className="cta" onClick={() => go(active, "case")}>
+            View case study <ArrowUpRight size={18} />
+          </button>
+        </section>
+        <div className="guide mono">
+          {full && !ready ? (
+            "Loading gallery"
+          ) : full && !reduced ? (
             <>
-              <Sparkle size={14} fill="currentColor" /> Featured project
+              <Mouse size={18} />
+              {active === end ? "Scroll back" : "Scroll to walk"}
+              <span />
+              <MoveHorizontal size={19} />
+              Drag to look
             </>
           ) : (
-            project.department
+            <>Select an exhibit</>
           )}
         </div>
-        <Scene active={active} select={go} reduced={reduced} open={open} />
-        <div className="caption">
-          <div className="titlebar">
-            <StepButton move={() => advance(-1)} />
-            <div className="title" aria-live="polite" aria-atomic="true">
-              <h1 key={project.id}>{project.title}</h1>
-              <p>
-                {project.format}
-                <span className="separator" /> <span>Concept Work</span>
-              </p>
-            </div>
-            <StepButton next move={() => advance(1)} />
-          </div>
-          <button className="cta" onClick={open} aria-haspopup="dialog">
-            View case study <ArrowUpRight size={19} strokeWidth={1.8} />
-          </button>
-        </div>
-        <div className="hint mono">
-          <Mouse size={18} strokeWidth={1.5} />
-          <span>Scroll to explore</span>
-          <MoveHorizontal size={18} />
-          <span>Swipe to explore</span>
-        </div>
-        <div className="counter mono" aria-label={`Project ${active + 1} of ${projects.length}`}>
-          <b>{numberOf(active)}</b>
-          <div aria-hidden="true">
-            {projects.map((p, i) => (
-              <i key={p.id} className={active === i ? "on" : ""} />
-            ))}
-          </div>
-          {numberOf(projects.length - 1)}
-        </div>
-      </main>
-      <Departments active={active} select={go} reduced={reduced} />
-      {panel && <Panels panel={panel} active={active} go={go} />}
-    </div>
+
+        <Departments {...state} />
+      </div>
+      {panel && <Panels active={active} go={go} panel={panel} />}
+      <div className="distance" aria-hidden="true" />
+    </main>
   );
 }

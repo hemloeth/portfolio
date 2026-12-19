@@ -1,147 +1,259 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
+import { useEffect, useRef, useState, useCallback, type PointerEvent } from "react";
 import { projects, wrap } from "@/data/projects";
+import type { tour } from "@/lib/gallery/tour";
 
-export type Panel = "case" | "index" | "about" | null;
-type Location = { active: number; panel: Panel };
-const preferenceKey = "ra-reduce-motion";
+type Mode = "pending" | "walk" | "still" | "unsupported";
+export type Panel = "index" | "about" | "case" | null;
+const end = projects.length - 1;
+const key = "ra-reduce-motion";
 
-function readLocation(): Location {
-  const [id, detail] = window.location.hash.slice(1).split("/");
-  const active = Math.max(
+function address() {
+  const [slug, dialog] = window.location.hash.slice(1).split("/");
+  const id = Math.max(
     0,
-    projects.findIndex((p) => p.id === id),
+    projects.findIndex((p) => p.id === slug),
   );
-  const panel = detail === "case" || detail === "about" || detail === "index" ? detail : null;
-  return { active, panel };
+  const panel: Panel = dialog === "index" || dialog === "about" || dialog === "case" ? dialog : null;
+  return { id, panel };
+}
+function url(id: number, panel: Panel = null) {
+  return "#" + projects[id].id + (panel ? "/" + panel : "");
 }
 
 export function useExhibition() {
-  const [location, setLocation] = useState<Location>({ active: 0, panel: null });
+  const [mode, setMode] = useState<Mode>("pending");
+  const [ready, setReady] = useState(false);
+  const [active, setActive] = useState(0);
+  const [panel, setPanel] = useState<Panel>(null);
   const [reduced, setReduced] = useState(false);
-  const current = useRef(location);
-  const gesture = useRef<{ x: number; y: number } | null>(null);
-  const preventTap = useRef(0);
+  const view = useRef<Awaited<ReturnType<typeof tour>> | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const progress = useRef(0);
+  const drag = useRef<{ x: number; y: number; id: number } | null>(null);
+  const full = mode === "walk";
+
+  const place = useCallback((id: number) => {
+    const track = scroll.current!;
+    progress.current = id;
+    track.scrollTo({ top: ((track.scrollHeight - track.clientHeight) * id) / end, behavior: "instant" });
+    track.style.setProperty("--position", (id / end) * 100 + "%");
+    view.current?.set(id, true);
+    setActive(id);
+  }, []);
+  const go = useCallback(
+    (value: number, dialog: Panel = null, direct = false) => {
+      const id = wrap(value);
+      const track = scroll.current!;
+      const distance = Math.abs(id - progress.current);
+      if (direct || !full || reduced || dialog || panel || distance > 1.1) place(id);
+      else
+        track.scrollTo({
+          top: ((track.scrollHeight - track.clientHeight) * id) / end,
+          behavior: "smooth",
+        });
+      if (dialog && !panel) history.pushState(null, "", url(id, dialog));
+      else history.replaceState(null, "", url(id, dialog));
+      setPanel(dialog);
+    },
+    [full, reduced, place, panel],
+  );
 
   useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
-      let value = null;
+      let value: string | null = null;
       try {
-        value = localStorage.getItem(preferenceKey);
-      } catch {
-        /* storage can be disabled */
-      }
+        value = localStorage.getItem(key);
+      } catch {}
       setReduced(value === null ? media.matches : value === "yes");
     };
     const restore = () => {
-      current.current = readLocation();
-      setLocation(current.current);
+      const { id, panel } = address();
+      place(id);
+      setPanel(panel);
     };
-    sync();
-    restore();
-    media.addEventListener("change", sync);
+    const initial = () => {
+      restore();
+      sync();
+      setMode(matchMedia("(max-width: 760px), (pointer: coarse)").matches ? "still" : "walk");
+    };
+    initial();
     window.addEventListener("hashchange", restore);
+    media.addEventListener("change", sync);
     return () => {
-      media.removeEventListener("change", sync);
       window.removeEventListener("hashchange", restore);
+      media.removeEventListener("change", sync);
     };
-  }, []);
-
-  const toggle = () => {
-    setReduced(!reduced);
-    try {
-      localStorage.setItem(preferenceKey, reduced ? "no" : "yes");
-    } catch {
-      /* keep in memory */
-    }
-  };
-
-  const go = useCallback((i: number, panel: Panel = null) => {
-    const active = wrap(i);
-    const fromGallery = !current.current.panel;
-    const url = "#" + projects[active].id + (panel ? "/" + panel : "");
-    if (fromGallery && panel) window.history.pushState(null, "", url);
-    else window.history.replaceState(null, "", url);
-    current.current = { active, panel };
-    setLocation(current.current);
-  }, []);
-  const advance = useCallback((steps: number) => go(current.current.active + steps), [go]);
+  }, [place]);
 
   useEffect(() => {
-    let total = 0,
-      last = 0,
-      locked = 0;
-    const key = (event: KeyboardEvent) => {
-      if (current.current.panel || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (
-        [
-          "ArrowRight",
-          "ArrowDown",
-          "PageDown",
-          "ArrowLeft",
-          "ArrowUp",
-          "PageUp",
-          "Home",
-          "End",
-        ].includes(event.key)
-      ) {
-        event.preventDefault();
-        if (event.key === "Home") go(0);
-        else if (event.key === "End") go(-1);
-        else advance(["ArrowRight", "ArrowDown", "PageDown"].includes(event.key) ? 1 : -1);
+    if (!full) return;
+    let disposed = false;
+    const element = canvas.current!;
+    function fallback() {
+      if (!disposed) {
+        setReady(false);
+        setMode("unsupported");
       }
-    };
-    const wheel = (event: WheelEvent) => {
-      if (current.current.panel || event.ctrlKey || event.metaKey) return;
-      const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-      if (horizontal && (event.target as Element)?.closest("nav")) return;
-      if (!horizontal && document.documentElement.scrollHeight > window.innerHeight + 2) return;
-      event.preventDefault();
-      const now = performance.now();
-      const delta = (horizontal ? event.deltaX : event.deltaY) * (event.deltaMode === 0 ? 1 : 18);
-      const idle = now - last;
-      if (idle > 150 || Math.sign(delta) !== Math.sign(total)) total = 0;
-      last = now;
-      if (now < locked || (idle < 85 && locked && Math.abs(delta) < 10)) return;
-      if (idle > 150) locked = 0;
-      total += delta;
-      if (Math.abs(total) >= 36) {
-        advance(Math.sign(total));
-        total = 0;
-        locked = now + (reduced ? 240 : 470);
-      }
-    };
-    window.addEventListener("keydown", key);
-    window.addEventListener("wheel", wheel, { passive: false });
+    }
+    element.addEventListener("webglcontextlost", fallback);
+    import("@/lib/gallery/tour")
+      .then(async ({ tour }) => {
+        if (disposed) return;
+        const instance = await tour(element);
+        if (disposed) {
+          instance.dispose();
+          return;
+        }
+        view.current = instance;
+        instance.set(progress.current, true);
+        setReady(true);
+      })
+      .catch(fallback);
     return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("wheel", wheel);
+      disposed = true;
+      element.removeEventListener("webglcontextlost", fallback);
+      view.current?.dispose();
+      view.current = null;
     };
-  }, [advance, go, reduced]);
+  }, [full]);
 
-  const swipe = {
-    onTouchStart(e: TouchEvent) {
-      const t = e.touches[0];
-      gesture.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+  useEffect(() => {
+    const track = scroll.current!;
+    const align = () => {
+      track.scrollTop = (progress.current * (track.scrollHeight - track.clientHeight)) / end;
+      track.style.setProperty("--position", String((progress.current / end) * 100) + "%");
+    };
+    const update = () => {
+      if (!full || reduced || panel) return;
+      const raw = (track.scrollTop * end) / Math.max(1, track.scrollHeight - track.clientHeight);
+      const p = Math.abs(raw - Math.round(raw)) < 0.0006 ? Math.round(raw) : raw;
+      const id = Math.min(end, Math.max(0, Math.round(p)));
+      if (Math.round(progress.current) !== id) history.replaceState(null, "", url(id));
+      progress.current = p;
+      view.current?.set(p);
+      track.style.setProperty("--position", String((p / end) * 100) + "%");
+      setActive(id);
+    };
+    let lock = 0;
+    const wheel = (e: WheelEvent) => {
+      if (panel || e.ctrlKey || e.metaKey) return;
+      if (!full || reduced) {
+        e.preventDefault();
+        if (Math.abs(e.deltaY) > 10 && performance.now() > lock) {
+          lock = performance.now() + 420;
+          go(Math.min(end, Math.max(0, Math.round(progress.current) + Math.sign(e.deltaY))));
+        }
+      }
+    };
+    const keyboard = (e: KeyboardEvent) => {
+      if (panel || e.metaKey || e.ctrlKey || e.altKey) return;
+      const directions: Record<string, number> = {
+        ArrowUp: -1,
+        ArrowDown: 1,
+        ArrowLeft: -1,
+        ArrowRight: 1,
+        PageDown: 1,
+        PageUp: -1,
+      };
+      if (e.key === "Home" || e.key === "End" || directions[e.key]) {
+        e.preventDefault();
+        if (e.key === "Home" || e.key === "End") {
+          go(e.key === "Home" ? 0 : end, null, true);
+        } else {
+          go(Math.round(progress.current) + directions[e.key]);
+        }
+      }
+    };
+    align();
+    if (reduced) place(Math.round(progress.current));
+    const observer = new ResizeObserver(align);
+    observer.observe(track);
+    track.addEventListener("scroll", update);
+    track.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("keydown", keyboard);
+    return () => {
+      observer.disconnect();
+      track.removeEventListener("scroll", update);
+      track.removeEventListener("wheel", wheel);
+      window.removeEventListener("keydown", keyboard);
+    };
+  }, [go, reduced, full, panel, place]);
+
+  // Track short taps separately from swipes. Some mobile browsers suppress
+  // the compatibility click immediately after a kinetic scroll.
+  useEffect(() => {
+    const root = scroll.current!;
+    let tap: { button: HTMLButtonElement; x: number; y: number } | null = null;
+    function down(event: TouchEvent) {
+      const button = (event.target as Element).closest("button");
+      const t = event.touches[0];
+      tap = button && event.touches.length === 1 ? { button, x: t.clientX, y: t.clientY } : null;
+    }
+    function up(event: TouchEvent) {
+      const start = tap;
+      tap = null;
+      if (!start || !event.cancelable || event.touches.length) return;
+      const t = event.changedTouches[0];
+      if (Math.hypot(t.clientX - start.x, t.clientY - start.y) > 9) return;
+      if (!start.button.contains(document.elementFromPoint(t.clientX, t.clientY))) return;
+      event.preventDefault();
+      start.button.click();
+    }
+    root.addEventListener("touchstart", down, { passive: true });
+    root.addEventListener("touchend", up, { passive: false });
+    return () => {
+      root.removeEventListener("touchstart", down);
+      root.removeEventListener("touchend", up);
+    };
+  }, []);
+  function press(e: PointerEvent) {
+    if (panel || !e.isPrimary || (e.target as Element).closest("button,dialog")) return;
+    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (e.pointerType === "mouse") e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function release(e: PointerEvent) {
+    const start = drag.current;
+    drag.current = null;
+    if (!start || e.pointerId !== start.id) return;
+    const dx = start.x - e.clientX,
+      dy = start.y - e.clientY;
+    if (Math.hypot(dx, dy) < 8) {
+      const id = view.current?.hit(e.clientX, e.clientY);
+      if (id === active || (!full && document.elementFromPoint(e.clientX, e.clientY)?.closest(".room")))
+        go(active, "case");
+      else if (id != null) go(id);
+    } else if (!full || reduced) {
+      if (Math.max(Math.abs(dy), Math.abs(dx)) > 30)
+        go(active + Math.sign(Math.abs(dy) > Math.abs(dx) ? dy : dx));
+    }
+    view.current?.turn(0);
+  }
+  const switchMode = () => {
+    place(active);
+    setReady(false);
+    setMode(full ? "still" : "walk");
+  };
+
+  const toggle = () => {
+    try {
+      localStorage.setItem(key, reduced ? "no" : "yes");
+    } catch {}
+    setReduced(!reduced);
+  };
+  const handlers = {
+    onPointerDown: press,
+    onPointerUp: release,
+    onPointerCancel: () => {
+      drag.current = null;
+      view.current?.turn(0);
     },
-    onTouchCancel() {
-      gesture.current = null;
-    },
-    onTouchEnd(e: TouchEvent) {
-      const start = gesture.current;
-      gesture.current = null;
-      if (!start || e.touches.length) return;
-      const dx = start.x - e.changedTouches[0].clientX;
-      const dy = start.y - e.changedTouches[0].clientY;
-      const distance = Math.abs(dx) > Math.abs(dy) ? dx : dy;
-      if (Math.abs(distance) < 34) return;
-      preventTap.current = performance.now() + 350;
-      advance(Math.sign(distance));
-    },
-    onClickCapture(e: React.MouseEvent) {
-      if (performance.now() < preventTap.current && e.detail) e.stopPropagation();
+    onPointerMove: (e: PointerEvent) => {
+      if (drag.current && !reduced && full) view.current?.turn((drag.current.x - e.clientX) * 0.09);
     },
   };
-  return { ...location, go, advance, swipe, reduced, toggle };
+  return { active, mode, reduced, ready, full, panel, canvas, scroll, go, toggle, switchMode, handlers };
 }
+export type Controls = ReturnType<typeof useExhibition>;

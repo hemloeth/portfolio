@@ -54,6 +54,9 @@ export default function Panels({ panel, active, go }: Props) {
         <div className="directory">
           <div className="mono eyebrow">Rustam Ali / Portfolio</div>
           <h2 id="panel-title">Project index</h2>
+          <button className="index-about" onClick={() => go(active, "about")}>
+            About
+          </button>
           <div className="listing">
             {projects.map((p, i) => (
               <button key={p.id} onClick={() => go(i)} aria-current={active === i ? "true" : undefined}>

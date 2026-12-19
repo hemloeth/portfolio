@@ -1,8 +1,10 @@
 # Rustam Ali · Digital marketing exhibition
 
-Nine original concept studies in a scrollable 3D gallery. The featured exhibit is **Raakh**, a fictional Hindi thriller campaign with a teaser, a story poll and a poster reveal.
+Walk through nine connected WebGL rooms in a digital marketing portfolio built with Next.js App Router and Three.js. The featured exhibit is **Raakh**, a fictional Hindi thriller campaign with a teaser, a story poll and a poster reveal.
 
-![Desktop gallery with the Raakh poster in focus](docs/exhibition.webp)
+![The cinema gallery with a film projector and the Raakh installation](docs/exhibition.webp)
+
+![The nine 3D installations](docs/rooms.webp)
 
 All artwork was generated for this portfolio. The projects are fictional creative exercises. The copy describes proposed deliverables and creative decisions. It makes no claims about client work, production credits, releases, spend or performance. The analytics case is a measurement plan. The site does not send analytics events.
 
@@ -21,11 +23,12 @@ Open [localhost on port 3000](http://localhost:3000). If you already have the so
 
 ## Explore
 
-- Scroll, swipe up or sideways, or use the previous and next buttons. The gallery wraps around in both directions.
-- Use the bottom department bar or **Index** to jump directly to a project. On a narrow screen, swipe along the bar to reach the remaining departments.
-- Select an adjacent poster to bring it forward. Select the centre poster or **View case study** to open the brief, creative approach, deliverables and samples.
-- Use the arrow keys, Page Up, Page Down, Home and End. Press Escape to leave an open panel.
-- Use **Motion on** in the header, shown as a wave icon on phones, to turn camera movement off. The site follows the system reduced-motion setting until a manual preference is saved locally. The short, silent Parallax title study plays only on request.
+- Scroll to move forward or backward. Drag left or right to look around. The arrows take the camera along the route to the adjacent room.
+- Choose any of the nine thumbnails or open **Index** to jump straight to a department. The index also lists project names.
+- Click a 3D object, its framed print or **View case study** for the brief, approach, deliverables and samples. The motion study plays only when requested.
+- Use arrow keys, Page Up, Page Down, Home or End to navigate and Escape to close a panel. Arrow navigation wraps at the ends of the walk.
+- Use the wave button to toggle reduced motion. The system preference applies until you make a choice. In reduced motion, navigation changes rooms immediately.
+- Phones and touchscreens start in **Still view**. Swipe or use the thumbnails to explore the pre-rendered rooms. Select **Enter 3D** for live WebGL. If WebGL 2 is unavailable, the site stays in Still view. No dragging is required.
 
 ### Direct links
 
@@ -71,22 +74,27 @@ $env:PLAYWRIGHT_CHANNEL = "chrome"
 npm test
 ```
 
-The suite checks all nine cases, images, sample controls, URLs, browser history, keyboard and mouse input, touch swipes, opt-in playback, reduced motion and layout at 17 viewport sizes. Mobile tests use Chrome device emulation.
+The suite checks all nine case studies, assets, sample controls, links, history, camera movement, object picking, touch swipes, title playback, reduced motion, missing WebGL and layout at 17 viewport sizes. Mobile tests use Chrome device emulation.
 
 ## Code map
 
 | Path | Responsibility |
 | --- | --- |
-| `app/` | Next.js App Router entry, metadata, fonts and responsive styles |
-| `components/Exhibition.tsx` | Exhibition layout, title and case study entry |
-| `components/Scene.tsx` | Poster buttons, image sizes and scene lifecycle |
-| `lib/camera.ts` | Three.js perspective camera, depth, parallax and eased movement |
-| `lib/useExhibition.ts` | Input handling, history and motion preferences |
-| `components/Navigation.tsx` | Header, department controls and arrows |
-| `components/Panels.tsx` | Accessible dialogs, index and about section |
-| `components/CaseStudy.tsx` | Study layout, campaign samples and motion playback |
-| `data/projects.ts` | Project copy, samples, slugs and lighting colours |
-| `public/art/` | Local 4∶5 WebP posters in full and small sizes |
-| `tests/exhibition.spec.ts` | Browser tests |
+| `app/` | Next.js App Router, fonts and responsive styling. Both `/` and `/gallery` open the walkthrough. |
+| `components/Exhibition.tsx` | Gallery layout and case study entry |
+| `components/Scene.tsx` | WebGL canvas and fallback image |
+| `lib/gallery/path.ts` | Room positions, camera path, view direction and field of view |
+| `lib/gallery/tour.ts` | Three.js renderer, camera, picking, resource cleanup and visibility |
+| `lib/gallery/rooms.ts`, `floor.ts` | Walls, ceiling, light strips, thresholds, signage, wall prints and floor reflections |
+| `lib/gallery/geometry.ts` | Mesh helpers, material batching and procedural textures |
+| `lib/gallery/projector.ts`, `shoe.ts`, `objects.ts` | The nine sculptural exhibits |
+| `lib/useExhibition.ts` | Scroll, touch, keyboard, URL state and motion preferences |
+| `components/Navigation.tsx`, `Panels.tsx` | Masthead, thumbnail navigation, index, about and dialogs |
+| `components/CaseStudy.tsx` | Creative samples and the short Parallax title study |
+| `data/projects.ts` | Concepts, copy, samples, image slugs, colours and department IDs |
+| `public/art/`, `public/rooms/` | Local WebP posters, thumbnails and still renders of the rooms |
+| `tests/exhibition.spec.ts` | Playwright browser coverage |
 
-The camera projects Three.js object transforms onto HTML buttons using CSS 3D. This keeps the posters focusable and works without WebGL. Animation frames stop when the camera settles. To replace a project, edit its data and supply matching `slug.webp` and `slug-small.webp` files under `public/art`. Keep the department ID stable to preserve existing links.
+The live walkthrough places physical meshes at fixed world coordinates. The camera follows a spline through the passage between rooms. Translation, yaw and lens angle change with scroll position. Reflections use a lower-resolution mirrored camera. Frames stop when the view settles.
+
+The posters are original AI-generated concept artwork. The objects and architecture are modelled procedurally in the project. If changing an exhibit, update the model, project data and matching still render together. Keep the department ID stable so existing links continue to work.

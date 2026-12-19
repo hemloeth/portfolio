@@ -1,0 +1,550 @@
+.walk {
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  position: relative;
+  --accent: #ff7740;
+  --position: 0%;
+  --base: clamp(28px, 5.8dvh, 74px);
+  background: #08090b;
+}
+.walk[data-room="1"] {
+  --accent: #d6fb43;
+}
+.walk:not([data-mode="walk"]),
+.walk[data-reduced="true"] {
+  overflow: hidden;
+  touch-action: pinch-zoom;
+}
+.walk .viewport {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  min-height: 360px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  isolation: isolate;
+}
+.walk .room,
+.walk .shade {
+  position: absolute;
+  inset: 0;
+}
+.walk .room {
+  cursor: grab;
+  background: #0d0e0e;
+}
+.walk .room:active {
+  cursor: grabbing;
+}
+.walk .room img {
+  object-fit: cover;
+}
+.walk .room canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.45s;
+  position: relative;
+}
+.walk .room .rendered {
+  opacity: 1;
+}
+.walk .distance {
+  height: calc(var(--steps) * max(1150px, 178dvh));
+  pointer-events: none;
+}
+.walk:not([data-mode="walk"]) .distance,
+.walk[data-reduced="true"] .distance {
+  display: none;
+}
+.walk button {
+  touch-action: manipulation;
+}
+.walk .shade {
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, #04050ac7, transparent 19%, transparent 69%, #020305c9),
+    radial-gradient(ellipse 51% 48% at 0 92%, #030508e3, transparent),
+    radial-gradient(ellipse at 50% 47%, transparent 47%, #0005);
+}
+.walk .mast,
+.walk .walk-tools,
+.walk .walk-tools button,
+.walk .guide,
+.walk .stops,
+.walk .stops button,
+.walk .info p {
+  display: flex;
+  align-items: center;
+}
+.walk .mast {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 3.7dvh) var(--edge) 0;
+}
+.walk .walk-tools {
+  gap: 29px;
+}
+.walk .walk-tools button {
+  font-size: 14px;
+  font-weight: 600;
+  gap: 9px;
+  height: 42px;
+}
+.walk .walk-tools button:first-child svg,
+.walk .info b,
+.walk .stops button[aria-current] small {
+  color: var(--accent);
+}
+.walk .browse {
+  border-radius: 40px;
+  border: 1px solid #ffffff54;
+  padding: 0 19px;
+  background: #12121669;
+  backdrop-filter: blur(14px);
+}
+.walk .info {
+  position: absolute;
+  bottom: var(--base);
+  left: var(--edge);
+  pointer-events: none;
+  text-shadow: 0 2px 14px #0007;
+}
+.walk .info .mono {
+  font-size: 12px;
+  letter-spacing: 0.149em;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #e0e0de;
+}
+.walk .info b {
+  font-weight: 500;
+}
+.walk .info h1 {
+  font: 600 clamp(58px, 7.2vw, 130px)/1 var(--heading);
+  letter-spacing: -0.075em;
+  margin: 13px 0 12px;
+}
+.walk .info p {
+  font-size: clamp(13px, 1.12vw, 18px);
+  font-weight: 500;
+  gap: 11px;
+  color: #e7e7e8;
+}
+.walk .info i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.walk .cta {
+  margin-top: clamp(19px, 3.3dvh, 38px);
+  pointer-events: auto;
+}
+.walk .cta:hover {
+  background: var(--accent);
+}
+.walk .guide {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%);
+  bottom: calc(var(--base) + 11px);
+  color: #eeeff1;
+  gap: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 10px;
+}
+.walk .guide span {
+  height: 14px;
+  width: 1px;
+  background: #fff4;
+  margin: 0 7px;
+}
+.walk .stops {
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--base);
+  gap: 1.85vw;
+  padding-bottom: 17px;
+}
+.walk .stops button {
+  gap: 12px;
+  font-weight: 600;
+  font-size: 15px;
+  opacity: 0.67;
+  text-align: left;
+}
+.walk .stops button[aria-current],
+.walk .stops button:hover {
+  opacity: 1;
+}
+.walk .stops img {
+  border-radius: 4px;
+}
+.walk .stops span {
+  display: grid;
+  gap: 4px;
+}
+.walk .stops small {
+  font-size: 10px;
+}
+.walk .stops .skip {
+  justify-content: center;
+  border: 1px solid #fff6;
+  background: #11141a77;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  opacity: 1;
+}
+.walk .skip:hover,
+.walk .browse:hover {
+  background: #ffffff26;
+}
+.walk .route {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  background: #ffffff42;
+}
+.walk .route i {
+  display: block;
+  position: relative;
+  height: 100%;
+  background: var(--accent);
+  width: var(--position);
+}
+.walk .route i::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (max-width: 1150px) {
+  .walk .guide {
+    display: none;
+  }
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .walk {
+    --edge: 5.5vw;
+    --base: calc(4dvh + env(safe-area-inset-bottom));
+  }
+  .walk .mast {
+    padding-top: calc(2dvh + env(safe-area-inset-top));
+  }
+  .walk .room {
+    height: min(57dvh, 107vw);
+    top: 34%;
+    transform: translateY(-50%);
+    mask-image: linear-gradient(transparent, black 16% 75%, transparent);
+  }
+  .walk .room img {
+    object-position: 66% center;
+  }
+  .walk .shade {
+    background: linear-gradient(180deg, #08090b 0 6%, transparent 18% 44%, #08090b 64%);
+  }
+  .walk .info {
+    bottom: calc(var(--base) + 11.5dvh);
+    width: 89%;
+  }
+  .walk .info .mono {
+    font-size: 11px;
+    gap: 8px;
+  }
+  .walk .info h1 {
+    font-size: clamp(42px, 7.6dvh, 75px);
+    margin: 0.96dvh 0;
+  }
+  .walk .info p {
+    font-size: clamp(11px, 3vw, 16px);
+  }
+  .walk .cta {
+    margin-top: 2.7dvh;
+    min-height: clamp(40px, 5.66dvh, 55px);
+  }
+  .walk .stops {
+    left: var(--edge);
+    justify-content: space-between;
+    padding-bottom: 1.8dvh;
+  }
+  .walk .stops img {
+    height: 5dvh;
+    width: 4dvh;
+  }
+  .walk .stops button {
+    font-size: 14px;
+  }
+  .walk .stops .skip {
+    width: 40px;
+    height: 40px;
+  }
+  .walk .walk-tools {
+    gap: 17px;
+  }
+  .walk .walk-tools button {
+    font-size: 12px;
+    height: 36px;
+    gap: 6px;
+  }
+  .walk .walk-tools button:first-child span {
+    display: none;
+  }
+  .walk .browse {
+    padding: 0 12px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .walk .room {
+    inset: 0;
+    height: auto;
+    transform: none;
+    mask-image: none;
+  }
+  .walk .shade {
+    background: linear-gradient(180deg, #020309bd, transparent 24% 64%, #030304da);
+  }
+  .walk .info {
+    bottom: 22px;
+    width: auto;
+  }
+  .walk .info h1 {
+    font-size: 38px;
+    margin: 5px 0;
+  }
+  .walk .info .mono,
+  .walk .info p {
+    font-size: 10px;
+  }
+  .walk .stops {
+    right: 4%;
+    left: auto;
+    bottom: 22px;
+    padding-bottom: 11px;
+  }
+  .walk .stops img {
+    width: 27px;
+    height: 34px;
+  }
+  .walk .stops button {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .walk .cta {
+    min-height: 34px;
+    margin-top: 11px;
+    font-size: 12px;
+  }
+  .walk .walk-tools button {
+    height: 34px;
+  }
+  .walk .mast {
+    padding-top: 12px;
+  }
+}
+.walk .panel {
+  touch-action: pan-y pinch-zoom;
+}
+.walk:not([data-mode="walk"]) .room {
+  cursor: pointer;
+}
+.walk[data-mode="walk"]:not([data-reduced="true"]) .viewport {
+  touch-action: pan-y pinch-zoom;
+}
+.walk[data-room="1"] .room img {
+  object-position: 40% center;
+}
+.walk .panel .study-art {
+  background: #141416;
+}
+.index-about {
+  display: none;
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .index-about {
+    display: block;
+    color: var(--accent);
+    margin-top: 12px;
+    font-size: 14px;
+  }
+}
+.walk .stops {
+  gap: 17px;
+  padding: 0;
+}
+.walk .strip {
+  display: flex;
+  position: relative;
+  gap: 6px;
+}
+.walk .strip button {
+  opacity: 0.57;
+  transition: opacity 0.18s;
+}
+.walk .strip button[aria-current] {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.walk .strip img {
+  width: clamp(25px, 2.24vw, 42px);
+  height: auto;
+  aspect-ratio: 4/5;
+}
+.walk .route {
+  bottom: -13px;
+}
+.walk .guide {
+  left: 45%;
+}
+.walk .stops .skip {
+  width: 42px;
+  height: 42px;
+}
+.walk .skip svg {
+  width: 20px;
+}
+.walk .mode {
+  background: none;
+  border: 0;
+  backdrop-filter: none;
+  padding: 0;
+}
+.walk .walk-tools .mode:hover,
+.walk .bio-link:hover {
+  color: var(--accent);
+}
+@media (max-width: 1410px) {
+  .walk .guide {
+    display: none;
+  }
+}
+@media (max-width: 910px) {
+  .walk .stops {
+    gap: 10px;
+  }
+  .walk .strip {
+    gap: 5px;
+  }
+  .walk .strip img {
+    width: 23px;
+  }
+  .walk .walk-tools {
+    gap: 17px;
+  }
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .walk .stops {
+    gap: 11px;
+    bottom: calc(var(--base) + 8px);
+  }
+  .walk .strip {
+    flex: 1;
+    justify-content: space-between;
+    gap: 0;
+    max-width: 435px;
+  }
+  .walk .strip img {
+    width: clamp(20px, 5.54vw, 39px);
+  }
+  .walk .strip button {
+    padding-block: 6px;
+  }
+  .walk .strip button[aria-current] {
+    outline: none;
+  }
+  .walk .strip button[aria-current] img {
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .walk .route {
+    bottom: -4px;
+  }
+  .walk .stops .skip {
+    width: 34px;
+    height: 34px;
+  }
+  .walk .bio-link {
+    display: none;
+  }
+  .walk .walk-tools {
+    gap: 14px;
+  }
+  .walk .walk-tools button {
+    font-size: 12px;
+  }
+  .walk .room {
+    height: min(55dvh, 93vw);
+  }
+  .walk[data-room="1"] .room img {
+    object-position: 45% center;
+  }
+  .walk .room img {
+    object-position: center;
+  }
+  .walk .walk-tools .browse {
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 450px) {
+  .walk .signature span {
+    display: none;
+  }
+  .walk .walk-tools {
+    gap: 18px;
+  }
+  .walk .room {
+    height: min(55dvh, 95vw);
+    top: 33%;
+  }
+  .walk .info h1 {
+    font-size: clamp(42px, 7.2dvh, 64px);
+  }
+  .walk .info p {
+    gap: 8px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .walk .room {
+    inset: 0;
+    height: auto;
+  }
+  .walk .strip {
+    display: none;
+  }
+  .walk .stops {
+    bottom: 18px;
+    left: auto;
+  }
+}
+@media (max-width: 350px) {
+  .walk .stops {
+    gap: 6px;
+  }
+  .walk .strip img {
+    width: 18px;
+  }
+  .walk .info p {
+    font-size: 10.5px;
+  }
+}
+@media (min-width: 761px) and (max-width: 920px) and (min-aspect-ratio: 1/1) {
+  .walk .info p {
+    font-size: 12px;
+  }
+}
