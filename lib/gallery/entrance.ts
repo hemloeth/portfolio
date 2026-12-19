@@ -153,6 +153,7 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
     time: number,
     step: number,
     gait: number,
+    returning: number,
   ) {
     const portrait = aspect <= 1,
       center = 1 - T.MathUtils.smoothstep(t, 0, 0.56);
@@ -171,7 +172,7 @@ export function createEntrance(environment: T.Texture, halo: T.Texture) {
     camera.rotation.y = offset * 0.009 * center;
     const walk = T.MathUtils.smoothstep(t, 0, 0.184);
     guide.root.position.set(-0.12 * center, 0, -9.19 * t);
-    guide.root.rotation.y = -0.271 + walk * 3.41 + offset * 0.012;
+    guide.root.rotation.y = -0.271 + walk * (3.41 - Math.PI * returning) + offset * 0.012;
     guide.pose(time, walk * gait, step, t < 0.02 ? -1 : -2);
     trains.forEach(
       (o, i) => (o.position.x = (((time * (i ? 3 : 4.4) + i * 21) % 44) - 22) * (i ? 1 : -1) - 3.5),

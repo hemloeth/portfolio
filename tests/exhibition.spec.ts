@@ -18,9 +18,7 @@ test("the 3D guide waves, pauses and opens the first room", async ({ page, isMob
   await page.getByRole("button", { name: "Reduced motion" }).click();
   await page.evaluate(
     () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
+      new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   );
   const still = await photo();
   await page.waitForTimeout(340);
@@ -115,9 +113,7 @@ test("system reduced motion, explicit preference, camera and playback", async ({
   await expect(motion).toHaveAttribute("aria-pressed", "false");
 });
 
-test("@mouse walk, turn, select the projector and reach all nine physical exhibits", async ({
-  page,
-}) => {
+test("@mouse walk, turn, select the projector and reach all nine physical exhibits", async ({ page }) => {
   const canvas = page.locator("canvas.rendered");
   await expect(canvas).toBeVisible({ timeout: 25000 });
   const progress = () => canvas.evaluate((el) => Number(el.dataset.progress));
@@ -156,6 +152,22 @@ test("@mouse walk, turn, select the projector and reach all nine physical exhibi
     }
   }
 });
+test("return from Analytics and pivot again mid-corridor", async ({ page }) => {
+  const canvas = page.locator("canvas.rendered");
+  await expect(canvas).toBeVisible({ timeout: 30000 });
+  await page.locator(".strip button").last().click();
+  await expect(canvas).toHaveAttribute("data-progress", "8.0000");
+  const scroll = async (amount: number) => {
+    await page.mouse.wheel(0, amount);
+    await expect.poll(async () => Number(await canvas.getAttribute("data-gait"))).toBeGreaterThan(0.05);
+    await expect(canvas).toHaveAttribute("data-gait", "0.000");
+  };
+  await scroll(-650);
+  await expect(canvas).toHaveAttribute("data-returning", "1.000");
+  await scroll(325);
+  await expect(canvas).toHaveAttribute("data-returning", "0.000");
+});
+
 test("@mouse retry without WebGL", async ({ page }) => {
   await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;
@@ -186,9 +198,7 @@ test("@touch starts in live 3D and moves with a swipe", async ({ page }) => {
     });
   }
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect
-    .poll(async () => Number(await canvas.getAttribute("data-progress")))
-    .toBeGreaterThan(-0.95);
+  await expect.poll(async () => Number(await canvas.getAttribute("data-progress"))).toBeGreaterThan(-0.95);
   await page.getByRole("button", { name: "Branding", exact: true }).tap();
   await expect(canvas).toHaveAttribute("data-progress", "3.0000");
   await page.locator(".cta").tap();

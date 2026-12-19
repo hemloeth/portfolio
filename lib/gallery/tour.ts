@@ -76,6 +76,7 @@ export async function tour(canvas: HTMLCanvasElement) {
     stop = false;
   let cell = -1;
 
+  let returning = 0;
   let step = 0,
     gait = 0;
   let width = 1,
@@ -158,7 +159,10 @@ export async function tour(canvas: HTMLCanvasElement) {
     // Keep one turn direction per stop even across the angle wrap.
     const angle =
       rooms[id].side * T.MathUtils.euclideanModulo(rooms[id].side * (facing - present), Math.PI * 2);
-    guide.root.rotation.y = present + angle * (1 - stopWeight * (1 - gait));
+    // Turn to the opposite tangent on return. Keep the same forward stride cycle.
+    const reverseAngle = angle - rooms[id].side * Math.PI;
+    const heading = T.MathUtils.lerp(angle, reverseAngle, returning);
+    guide.root.rotation.y = present + heading * (1 - stopWeight * (1 - gait));
     key.position.copy(guide.root.position).add(next.set(-2, 4, 3).applyAxisAngle(up, -azimuth));
     // Follow the actor through turns. At each stop slide the camera sideways to reveal the work.
     const depth = portrait ? 3.04 : 4.36;
@@ -188,7 +192,9 @@ export async function tour(canvas: HTMLCanvasElement) {
         animated ? elapsed : 1.25,
         step,
         gait,
+        returning,
       );
+    canvas.dataset.returning = returning.toFixed(3);
     canvas.dataset.gait = gait.toFixed(3);
     canvas.dataset.progress = progress.toFixed(4);
   }
@@ -202,7 +208,19 @@ export async function tour(canvas: HTMLCanvasElement) {
     previous = now;
     if (animated) elapsed += Math.min(dt, 66) / 1000;
     const t = 1 - Math.exp(-dt / 95);
-    const delta = t * (goal - progress);
+    const remaining = goal - progress;
+    const direction = remaining < 0 ? 1 : 0;
+    // Pivot on the planted foot before travelling again. At a stop the guide
+    // already faces the visitor, so a return trip can begin immediately.
+    if (remaining !== 0) {
+      if (!animated || (gait === 0 && Math.abs(progress - Math.round(progress)) < 0.02)) {
+        returning = direction;
+      } else {
+        returning += T.MathUtils.clamp(direction - returning, -dt / 190, dt / 190);
+      }
+    }
+    const turning = returning !== direction && remaining !== 0;
+    const delta = turning ? 0 : t * remaining;
     progress += delta;
     // Cap cadence on large wheel impulses. Ease both feet to rest on a mid-room pause.
     const seconds = Math.min(dt, 100) / 1000;
@@ -213,7 +231,7 @@ export async function tour(canvas: HTMLCanvasElement) {
       progress < -0.36
         ? Math.abs(delta) * 9.19
         : walkingRoute.getPoint(Math.max(0, progress) / total, next).distanceTo(guide.root.position);
-    step += Math.sign(delta) * Math.min(distance * (progress < -0.36 ? 5 : 8.6), seconds * 8.2);
+    step += Math.min(distance * (progress < -0.36 ? 5 : 8.6), seconds * 8.2);
     offset += t * (aim - offset);
     if (Math.abs(goal - progress) < 0.00019) progress = goal;
     if (Math.abs(aim - offset) < 0.007) offset = aim;
@@ -283,6 +301,7 @@ export async function tour(canvas: HTMLCanvasElement) {
       if (progress === goal && offset === 0 && aim === 0 && gait === 0) return;
       if (instant) {
         progress = goal;
+        returning = 0;
         gait = 0;
         offset = aim = 0;
         render();
