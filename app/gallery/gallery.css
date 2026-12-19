@@ -662,34 +662,12 @@
 
 @media (max-aspect-ratio: 1/1) {
   .walk:not([data-room="-1"]) .shade {
-    background: linear-gradient(
-      #060910b0,
-      transparent 16% 46%,
-      #07091366 53.5%,
-      transparent 60% 81%,
-      #070913de
-    );
-  }
-  .walk .info:not(.entrance) {
-    width: 52%;
-    bottom: 17dvh;
-  }
-  .walk .info:not(.entrance) .mono {
-    font-size: min(4.3vw, 2.4dvh);
-    gap: 5px;
+    background: linear-gradient(#060910b0, transparent 16% 53%, #070913d4 83%);
   }
   .walk .info:not(.entrance) h1 {
-    font-size: min(11.4vw, 6.8dvh);
-    margin: 1dvh 0;
-  }
-  .walk .info:not(.entrance) p {
-    flex-wrap: wrap;
-    gap: 3px 6px;
-    font-size: min(3vw, 1.6dvh);
+    font-size: min(14vw, 7.6dvh);
   }
   .walk .info:not(.entrance) .cta {
-    margin-top: 1.6dvh;
-    padding-inline: 12px;
-    font-size: 12px;
+    margin-top: 1.7dvh;
   }
 }

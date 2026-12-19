@@ -177,14 +177,14 @@ export function createGuide(parent: T.Object3D, halo: T.Texture, exhibits = fals
     if (o instanceof T.Mesh) o.castShadow = true;
   });
   const demo = exhibits ? demonstrations(root) : null;
-  function pose(time: number, travel: number, step: number, id: number) {
+  function pose(time: number, travel: number, step: number, id: number, atStop = 1) {
     const beat = Math.sin(time * 2.34),
       idle = 1 - travel,
       phase = time % 6;
     const wave = id === -1 ? 1 - T.MathUtils.smoothstep(phase, 2.47, 3.45) : 0;
-    const action = demo?.(id, time, idle) ?? 0;
+    const action = (demo?.(id, time, idle * atStop) ?? 0) * atStop;
     // Sync body language with the nine prop animations, in project order.
-    const gesture = demo ? idle : 0;
+    const gesture = demo ? idle * atStop : 0;
     const pulse = Math.sin(time * 4);
     const scan = Math.sin(time * 3);
     const turn = Math.sin(time * 2);

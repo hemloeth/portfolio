@@ -128,10 +128,10 @@ test("@mouse walk, turn, select the projector and reach all nine physical exhibi
   await expect.poll(progress).toBe(-1);
   await page.locator(".entrance .cta").click();
   await expect.poll(progress).toBe(0);
-  await page.mouse.click(1197, 515);
+  await page.mouse.click(816, 486);
   await expect(page.getByRole("dialog")).toHaveAccessibleName("Raakh");
   await page.keyboard.press("Escape");
-  await page.mouse.click(756, 490);
+  await page.mouse.click(1050, 480);
   await expect(page.getByRole("dialog")).toHaveAccessibleName("Raakh");
   await page.keyboard.press("Escape");
   await page.mouse.wheel(0, 822);
@@ -146,11 +146,11 @@ test("@mouse walk, turn, select the projector and reach all nine physical exhibi
     }, i);
     await expect.poll(progress, { timeout: 10000 }).toBe(i);
     await expect(page.locator("h1")).toHaveText(projects[i].title);
-    const shot = () => page.screenshot({ clip: { x: 1080, y: 305, width: 345, height: 324 } });
+    const shot = () => page.screenshot({ clip: { x: 950, y: 305, width: 345, height: 324 } });
     const before = await shot();
     await expect.poll(async () => !(await shot()).equals(before)).toBe(true);
     if (i === 1) {
-      await page.mouse.click(590, 425);
+      await page.mouse.click(749, 338);
       await expect(page.getByRole("dialog")).toHaveAccessibleName("Stryde");
       await page.keyboard.press("Escape");
     }
