@@ -8,6 +8,7 @@ import { stoneFloor } from "./floor";
 
 import { lens, local, rail, rooms } from "./path";
 import { installation } from "./objects";
+import { createEntrance } from "./entrance";
 import { projects } from "@/data/projects";
 const rad = T.MathUtils.degToRad;
 
@@ -51,6 +52,7 @@ export async function tour(canvas: HTMLCanvasElement) {
     index > 1 ? installation(parent, index, rooms[index].side) : index === 0 ? stand : shoe,
   );
   const floor = stoneFloor(scene, noise, canvas.clientWidth < 800);
+  const entrance = createEntrance(source.texture, halo);
   const pick = new T.Raycaster();
   const targets: T.Object3D[] = [...pieces, ...posters, stage];
   const total = rooms.length - 1;
@@ -61,14 +63,14 @@ export async function tour(canvas: HTMLCanvasElement) {
     frame = 0,
     previous = 0,
     stop = false;
-  let compact = false;
   let cell = -1;
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
     camera.aspect = w / h;
-    compact = camera.aspect < 1.18;
+    if (w < h) camera.setViewOffset(w, h, 0, h * 0.14, w, h);
+    else camera.clearViewOffset();
     const quality = Math.min(window.devicePixelRatio, 1.5, Math.sqrt(1110000 / (w * h)));
     renderer.setPixelRatio(quality);
     renderer.setSize(w, h, false);
@@ -117,19 +119,27 @@ export async function tour(canvas: HTMLCanvasElement) {
     lights[6].color.set(projects[index + 1].light);
   }
   function render() {
-    const fraction = progress / total;
-    illuminate(Math.min(total - 1, Math.floor(progress)));
+    const roomProgress = Math.max(0, progress);
+    const fraction = roomProgress / total;
+    illuminate(Math.min(total - 1, Math.floor(roomProgress)));
     const { x: yaw, y: pitch, z: fov } = lens.getPoint(fraction);
     camera.position.copy(rail.getPoint(fraction));
-    camera.rotation.set(rad(pitch), -rad(yaw + offset), 0, "YXZ");
-    camera.fov = fov + (compact ? Math.min(35, (1.21 - camera.aspect) * 68) : 0);
+    camera.rotation.set(
+      rad(pitch),
+      -rad(yaw + offset + (camera.aspect < 1 ? 1.2 * Math.max(0, 1 - roomProgress * 4) : 0)),
+      0,
+      "YXZ",
+    );
+    const framing = Math.max(1, 1.42 / camera.aspect);
+    camera.fov = Math.min(122, 2 * T.MathUtils.radToDeg(Math.atan(Math.tan(rad(fov / 2)) * framing)));
     camera.updateProjectionMatrix();
-    reels.forEach((r, i) => (r.rotation.z = progress * 7.5 + i * 0.39));
-    shoe.rotation.y = 0.256 + (progress - 1) * 2.17;
+    reels.forEach((r, i) => (r.rotation.z = roomProgress * 7.5 + i * 0.39));
+    shoe.rotation.y = 0.256 + (roomProgress - 1) * 2.17;
     pieces.forEach((obj, id) => {
       if (id > 1) obj.rotation.y = rooms[id].side * T.MathUtils.clamp(progress - id, -0.58, 0.4) * 1.63;
     });
-    renderer.render(scene, camera);
+    if (progress >= -0.58) renderer.render(scene, camera);
+    if (progress < 0) entrance.render(renderer, progress + 1, camera.aspect, offset);
     canvas.dataset.progress = progress.toFixed(4);
   }
   function draw(now: number) {
@@ -155,6 +165,8 @@ export async function tour(canvas: HTMLCanvasElement) {
       new T.Vector2(((x - b.left) * 2) / b.width - 1, 1 - ((y - b.top) * 2) / b.height),
       camera,
     );
+    if (progress < -0.5)
+      return entrance.hit(pick, x / b.width - b.left / b.width, (y - b.top) / b.height);
     const obj = pick.intersectObjects(
       targets.filter(
         (_, i) => Math.abs(progress - (i % rooms.length)) < 1 || (targets[i] === stage && progress < 2),
@@ -180,8 +192,7 @@ export async function tour(canvas: HTMLCanvasElement) {
     resize();
   });
   observer.observe(canvas);
-  // Warm the reflected view and the lens from inside the turn while the
-  // entrance still is visible. GPU drivers can defer linking until first draw.
+  // Warm the reflected view before the first visible frame.
   progress = 0.46;
   resize();
   progress = 0;
@@ -189,7 +200,7 @@ export async function tour(canvas: HTMLCanvasElement) {
   return {
     hit,
     set(value: number, instant = false) {
-      goal = T.MathUtils.clamp(value, 0, total);
+      goal = T.MathUtils.clamp(value, -1, total);
       if (progress === goal && offset === 0 && aim === 0) return;
       if (instant) {
         progress = goal;
@@ -207,7 +218,9 @@ export async function tour(canvas: HTMLCanvasElement) {
       observer.disconnect();
       const materials = new Set<T.Material>(),
         textures = new Set<T.Texture>([halo, noise, ...prints]);
-      scene.traverse((obj) => {
+      const resources = new T.Group();
+      resources.add(scene, entrance.scene);
+      resources.traverse((obj) => {
         if (obj instanceof T.Mesh && obj !== floor) {
           obj.geometry.dispose();
           materials.add(obj.material);

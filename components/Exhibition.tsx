@@ -4,13 +4,14 @@ import type { CSSProperties } from "react";
 import { projects, numberOf } from "@/data/projects";
 import { useExhibition } from "@/lib/useExhibition";
 import { Masthead, Departments } from "./Navigation";
+import Entrance from "./Entrance";
 import Scene from "./Scene";
 import Panels from "./Panels";
 
 export default function Exhibition() {
   const state = useExhibition();
   const { scroll, mode, active, reduced, go, handlers, ready, full, panel } = state;
-  const project = projects[active];
+  const project = projects[Math.max(0, active)];
   const end = projects.length - 1;
   return (
     <main
@@ -20,29 +21,31 @@ export default function Exhibition() {
       data-mode={mode}
       data-reduced={reduced}
       data-room={active}
-      style={{ "--accent": active ? project.light : "#ff7740", "--steps": end } as CSSProperties}
+      style={{ "--accent": active > 0 ? project.light : "#ff7740", "--steps": end + 1 } as CSSProperties}
       {...handlers}
     >
       <div className="viewport">
         <Scene {...state} />
         <div className="shade" />
         <Masthead {...state} />
-        <section className="info" aria-live="polite">
-          <div className="mono">
-            <b>{numberOf(active)}</b> / {project.department}
-          </div>
-          <h1>{project.title}</h1>
-          <p>
-            {project.format} <i /> Concept Work
-          </p>
-          <button className="cta" onClick={() => go(active, "case")}>
-            View case study <ArrowUpRight size={18} />
-          </button>
-        </section>
+        {active < 0 ? (
+          <Entrance go={go} />
+        ) : (
+          <section className="info" aria-live="polite">
+            <div className="mono">
+              <b>{numberOf(active)}</b> / {project.department}
+            </div>
+            <h1>{project.title}</h1>
+            <p>
+              {project.format} <i /> Concept Work
+            </p>
+            <button className="cta" onClick={() => go(active, "case")}>
+              View case study <ArrowUpRight size={18} />
+            </button>
+          </section>
+        )}
         <div className="guide mono">
-          {full && !ready ? (
-            "Loading gallery"
-          ) : full && !reduced ? (
+          {ready && full && !reduced ? (
             <>
               <Mouse size={18} />
               {active === end ? "Scroll back" : "Scroll to walk"}

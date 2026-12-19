@@ -96,6 +96,13 @@ test("@mouse walk, turn, select the projector and reach all nine physical exhibi
   const canvas = page.locator("canvas.rendered");
   await expect(canvas).toBeVisible({ timeout: 25000 });
   const progress = () => canvas.evaluate((el) => Number(el.dataset.progress));
+  await expect(page.locator(".skills button")).toHaveCount(9);
+  await page.mouse.click(1285, 445);
+  await expect(page.locator("h1")).toHaveText("Saanjh");
+  await page.locator(".signature").click();
+  await expect.poll(progress).toBe(-1);
+  await page.locator(".entrance .cta").click();
+  await expect.poll(progress).toBe(0);
   await page.mouse.click(1050, 505);
   await expect(page.getByRole("dialog")).toHaveAccessibleName("Raakh");
   await page.keyboard.press("Escape");
@@ -106,7 +113,7 @@ test("@mouse walk, turn, select the projector and reach all nine physical exhibi
   await expect(page.locator("h1")).toHaveText("Stryde");
   for (let i = 1; i < 9; i++) {
     await page.locator(".walk").evaluate((el, i) => {
-      el.scrollTop = ((el.scrollHeight - el.clientHeight) * i) / 8;
+      el.scrollTop = ((el.scrollHeight - el.clientHeight) * (i + 1)) / 9;
     }, i);
     await expect.poll(progress, { timeout: 10000 }).toBe(i);
     await expect(page.locator("h1")).toHaveText(projects[i].title);
@@ -117,7 +124,7 @@ test("@mouse walk, turn, select the projector and reach all nine physical exhibi
     }
   }
 });
-test("@mouse fallback without WebGL", async ({ page }) => {
+test("@mouse retry without WebGL", async ({ page }) => {
   await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;
     Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
@@ -130,32 +137,30 @@ test("@mouse fallback without WebGL", async ({ page }) => {
   await expect(page.locator(".walk")).toHaveAttribute("data-mode", "unsupported", { timeout: 15000 });
   await page.getByRole("button", { name: "Branding", exact: true }).click();
   await expect(page.locator("h1")).toHaveText("Kori");
-  await expect
-    .poll(() => page.locator(".room img").evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.locator(".room img")).toHaveCount(0);
 });
 
-test("@touch vertical and horizontal swipes", async ({ page }) => {
+test("@touch starts in live 3D and moves with a swipe", async ({ page }) => {
+  const canvas = page.locator("canvas.rendered");
+  await expect(canvas).toBeVisible({ timeout: 25000 });
+  await expect(page.locator(".room img")).toHaveCount(0);
+  await expect(canvas).toHaveAttribute("data-progress", "-1.0000");
   const client = await page.context().newCDPSession(page);
-  for (const [x, y, title] of [
-    [190, 140, "Stryde"],
-    [60, 350, "Saanjh"],
-  ] as const) {
+  for (let i = 0; i <= 6; i++) {
     await client.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [{ x: 190, y: 350 }],
+      type: i ? "touchMove" : "touchStart",
+      touchPoints: [{ x: 180, y: 340 - i * 42 }],
     });
-    await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] });
-    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect(page.locator("h1")).toHaveText(title);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
   }
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-progress")))
+    .toBeGreaterThan(-0.95);
+  await page.getByRole("button", { name: "Branding", exact: true }).tap();
+  await expect(canvas).toHaveAttribute("data-progress", "3.0000");
   await page.locator(".cta").tap();
-  await expect(page.getByRole("dialog")).toHaveAccessibleName("Saanjh");
-  await page.locator(".close").tap();
-  await page.locator(".mode").tap();
-  await expect(page.locator("canvas.rendered")).toBeVisible({ timeout: 25000 });
-  await expect(page.locator("canvas")).toHaveAttribute("data-progress", "2.0000");
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Kori");
 });
 
 test("controls fit small phones, tablets and desktop", async ({ page, isMobile }) => {

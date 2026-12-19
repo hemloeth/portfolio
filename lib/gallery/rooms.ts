@@ -1,3 +1,4 @@
+import { lettering } from "./lettering";
 import * as T from "three";
 import { rooms } from "./path";
 import { artwork, projects } from "@/data/projects";
@@ -121,27 +122,9 @@ export function buildRooms(scene: T.Scene, noise: T.Texture, halo: T.Texture, ma
     const g = group(room, x, 0, z);
     const color = projects[id].light;
     textPanel(g, String(id + 1).padStart(2, "0"), "#d1d0c9", 0, 3.95, 0.014, 2.02, 1.886, true);
-    textPanel(
-      g,
-      projects[id].department.toUpperCase().split("").join(" "),
-      "#f9f5e8",
-      0,
-      2.96,
-      0.018,
-      1.92,
-      0.126,
-    );
-    box(g, lit(new T.Color(color).getHex()), 0, 2.66, 0, 1.858, 0.019, 0.028);
-    textPanel(
-      g,
-      projects[id].title.toUpperCase().split("").join(" ") + "   /   CONCEPT",
-      color,
-      0,
-      2.44,
-      0.02,
-      1.85,
-      0.107,
-    );
+    lettering(g, projects[id].department, lit(0xfff8ed), 2.92, 0.36, 2.86);
+    box(g, lit(new T.Color(color).getHex()), 0, 2.53, 0, 2.58, 0.026, 0.032);
+    lettering(g, projects[id].title, lit(new T.Color(color).getHex()), 2.68, 0.52, 2.03, 0.18);
   }
   sign(film, -3.82, -6.848, 0);
   sign(sport, 5.795, -2.724, 1);

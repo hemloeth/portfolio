@@ -1,26 +1,25 @@
-import Image from "next/image";
-import { projects } from "@/data/projects";
 import type { Controls } from "@/lib/useExhibition";
 
-export default function Scene({ canvas, active, ready, full }: Controls) {
-  const project = projects[active];
+export default function Scene({ canvas, ready, mode }: Controls) {
   return (
     <div className="room">
-      {(!ready || !full) && (
-        <Image
-          unoptimized
-          src={`/rooms/${project.slug}.webp`}
-          alt={project.alt}
-          fill
-          loading="eager"
-          draggable={false}
-        />
-      )}
       <canvas
         aria-label="Walk through nine digital marketing exhibits"
         ref={canvas}
-        className={ready && full ? "rendered" : ""}
+        className={ready && mode === "walk" ? "rendered" : ""}
       />
+      {mode === "unsupported" ? (
+        <div className="scene-status" role="alert">
+          The 3D gallery needs WebGL 2. Check hardware acceleration in your browser.
+          <button onClick={() => window.location.reload()}>Retry</button>
+        </div>
+      ) : (
+        !ready && (
+          <div className="scene-status mono" role="status">
+            Loading 3D gallery
+          </div>
+        )
+      )}
     </div>
   );
 }
